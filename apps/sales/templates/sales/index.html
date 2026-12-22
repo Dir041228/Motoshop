@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}Sales History{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {# Today's sales summary (placeholder values from sales.views) #}
+  <section aria-label="Sales summary" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    {% for stat in stats %}
+      {% include "components/stat_card.html" with label=stat.label value=stat.value icon=stat.icon tone=stat.tone trend=stat.trend trend_direction=stat.trend_direction hint=stat.hint only %}
+    {% endfor %}
+  </section>
+
+  {# Transaction history #}
+  <section class="card" aria-labelledby="transactions-title">
+    <div class="card-header">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h2 id="transactions-title" class="card-title">Transaction History</h2>
+          {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+        </div>
+        <p class="card-subtitle">Every sale recorded at the counter, newest first</p>
+      </div>
+      <button type="button"
+              class="btn btn-secondary btn-md"
+              data-demo-toast="Preview only — exporting CSV will be connected by the backend.">
+        {% icon "download" "h-4 w-4" %}<span>Export CSV</span>
+      </button>
+    </div>
+
+    {# Filter toolbar — plain GET form. Backend reads q, period and status. #}
+    <form method="get" action="{% url 'sales:index' %}"
+          class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-6 py-4 lg:flex-row lg:items-end"
+          role="search">
+      <div class="w-full lg:max-w-sm">
+        {% include "components/form_field.html" with name="q" label="Search transactions" type="search" icon="search" value=filters.q placeholder="Receipt number or customer…" autocomplete="off" only %}
+      </div>
+      <div class="w-full sm:w-44">
+        {% include "components/form_field.html" with name="period" label="Period" type="select" options=period_options selected_value=filters.period only %}
+      </div>
+      <div class="w-full sm:w-44">
+        {% include "components/form_field.html" with name="status" label="Payment status" type="select" options=status_options selected_value=filters.status only %}
+      </div>
+      <div class="flex items-center gap-2 lg:ml-auto">
+        <button type="submit" class="btn btn-dark btn-md">
+          {% icon "filter" "h-4 w-4" %}<span>Apply</span>
+        </button>
+        <a href="{% url 'sales:index' %}" class="btn btn-ghost btn-md">Reset</a>
+      </div>
+    </form>
+
+    {# Rich transaction table (semantic markup + shared .data-table styles) #}
+    <div class="overflow-x-auto">
+      <table class="data-table min-w-[980px]">
+        <thead>
+          <tr>
+            <th scope="col">Receipt</th>
+            <th scope="col">Date &amp; Time</th>
+            <th scope="col">Customer</th>
+            <th scope="col" class="text-center">Items</th>
+            <th scope="col">Payment</th>
+            <th scope="col" class="text-right">Amount</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in transactions %}
+            <tr>
+              <td>
+                <span class="font-mono text-xs font-semibold text-slate-900">{{ tx.receipt }}</span>
+              </td>
+              <td class="whitespace-nowrap text-slate-500">{{ tx.datetime }}</td>
+              <td class="whitespace-nowrap font-medium text-slate-900">{{ tx.customer }}</td>
+              <td class="whitespace-nowrap text-center text-slate-500">{{ tx.items }}</td>
+              <td class="whitespace-nowrap">
+                <span class="inline-flex items-center gap-2 text-slate-600">
+                  {% icon tx.payment_icon "h-4 w-4 text-slate-400" %}{{ tx.payment }}
+                </span>
+              </td>
+              <td class="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{{ tx.amount }}</td>
+              <td>
+                {% include "components/status_badge.html" with label=tx.status_label variant=tx.status_variant dot=True only %}
+              </td>
+              <td class="text-right">
+                <button type="button"
+                        class="btn btn-secondary btn-sm"
+                        data-modal-open="receipt-modal"
+                        aria-label="View receipt {{ tx.receipt }}">
+                  {% icon "eye" "h-4 w-4" %}<span>View</span>
+                </button>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="8">
+                {% include "components/empty_state.html" with icon="receipt-text" title="No transactions found" description="Try a different period or clear the search filters." only %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "components/pagination.html" with summary=pagination.summary current=pagination.current pages=pagination.pages previous_url=pagination.previous_url next_url=pagination.next_url only %}
+  </section>
+</div>
+{% endblock %}
+
+{% block modals %}
+  {# Receipt preview — body comes from sales/partials/receipt_preview.html #}
+  {% include "components/modal.html" with modal_id="receipt-modal" title="Receipt Preview" subtitle="Sample receipt for TX-2026-0086" icon="receipt-text" tone="brand" size="md" body_template="sales/partials/receipt_preview.html" confirm_label="Print Receipt" confirm_variant="secondary" confirm_icon="printer" confirm_toast="Preview only — receipt printing will be connected by the backend." cancel_label="Close" %}
+{% endblock %}

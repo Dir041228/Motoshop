@@ -1,0 +1,2 @@
+# Backend runtime dependencies (keep this list minimal; the app must run offline).
+Django==6.1.4

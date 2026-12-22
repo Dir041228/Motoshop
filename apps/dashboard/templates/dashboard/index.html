@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {% comment %}
+     Key figures (placeholder values come from dashboard.views.SAMPLE_STATS)
+     {% endcomment %}
+  <section aria-label="Today's key figures" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    {% for stat in stats %}
+      {% include "components/stat_card.html" with label=stat.label value=stat.value icon=stat.icon tone=stat.tone trend=stat.trend trend_direction=stat.trend_direction hint=stat.hint only %}
+    {% endfor %}
+  </section>
+
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+
+    {% comment %}
+       Sales overview bar chart (CSS-only, heights supplied by the view)
+       {% endcomment %}
+    <section class="card xl:col-span-2" aria-labelledby="sales-overview-title">
+      <div class="card-header">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="sales-overview-title" class="card-title">Sales Overview</h2>
+            {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+          </div>
+          <p class="card-subtitle">Daily sales for the {{ sales_chart.period|lower }}</p>
+        </div>
+        <div class="flex items-center gap-4">
+          {% include "components/status_badge.html" with label=sales_chart.change variant="success" icon="trending-up" only %}
+          <div class="hidden text-right sm:block">
+            <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Total</p>
+            <p class="text-lg font-bold leading-tight tracking-tight text-slate-900 tabular-nums">{{ sales_chart.total }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 pb-4 pt-5">
+        <div class="flex h-60 items-end gap-3 sm:gap-5" role="img" aria-label="Bar chart of daily sales for the {{ sales_chart.period|lower }}">
+          {% for day in sales_chart.days %}
+            <div class="flex h-full flex-1 flex-col items-center justify-end gap-2.5">
+              <div class="flex w-full max-w-[46px] flex-1 items-end" title="{{ day.label }}: {{ day.amount }}">
+                <div class="w-full rounded-t-lg transition-colors {% if day.peak %}bg-ink-900{% else %}bg-brand-500/85 hover:bg-brand-500{% endif %}"
+                     style="height: {{ day.height }}%"></div>
+              </div>
+              <span class="text-xs font-semibold {% if day.peak %}text-ink-900{% else %}text-slate-400{% endif %}">{{ day.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card-footer">
+        <p class="text-xs text-slate-500">{{ sales_chart.change_note }}</p>
+        <div class="flex items-center gap-4 text-xs text-slate-500">
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-brand-500" aria-hidden="true"></span>Daily sales</span>
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-ink-900" aria-hidden="true"></span>Best day</span>
+        </div>
+      </div>
+    </section>
+
+    {% comment %}
+       Inventory by category
+       {% endcomment %}
+    <section class="card flex flex-col" aria-labelledby="categories-title">
+      <div class="card-header">
+        <div>
+          <h2 id="categories-title" class="card-title">Inventory by Category</h2>
+          <p class="card-subtitle">Share of the 248 registered products</p>
+        </div>
+      </div>
+
+      <div class="flex-1 space-y-6 px-6 py-6">
+        {% for category in categories %}
+          <div>
+            <div class="flex items-baseline justify-between gap-3">
+              <p class="text-sm font-semibold text-slate-900">{{ category.name }}</p>
+              <p class="text-sm font-bold tabular-nums text-slate-900">{{ category.share }}</p>
+            </div>
+            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div class="h-full rounded-full {% if category.tone == 'brand' %}bg-brand-500{% elif category.tone == 'sky' %}bg-sky-500{% elif category.tone == 'emerald' %}bg-emerald-500{% else %}bg-slate-400{% endif %}"
+                   style="width: {{ category.width }}%"></div>
+            </div>
+            <p class="mt-1.5 text-xs text-slate-500">{{ category.products }}</p>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="card-footer">
+        <a href="{% url 'inventory:index' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition hover:text-brand-700">
+          View inventory {% icon "arrow-right" "h-4 w-4" %}
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+
+    {% comment %}
+       Recent transactions (generic table component)
+       {% endcomment %}
+    <section class="card xl:col-span-2" aria-labelledby="recent-transactions-title">
+      <div class="card-header">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="recent-transactions-title" class="card-title">Recent Transactions</h2>
+            {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+          </div>
+          <p class="card-subtitle">Latest sales recorded at the counter</p>
+        </div>
+        <a href="{% url 'sales:index' %}" class="btn btn-secondary btn-sm">
+          View all {% icon "arrow-right" "h-3.5 w-3.5" %}
+        </a>
+      </div>
+      {% include "components/table.html" with columns=recent_transactions.columns rows=recent_transactions.rows empty_message=recent_transactions.empty_message only %}
+    </section>
+
+    {% comment %}
+       Low stock alerts
+       {% endcomment %}
+    <section class="card flex flex-col" aria-labelledby="low-stock-title">
+      <div class="card-header">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="low-stock-title" class="card-title">Low Stock Alerts</h2>
+            <span class="badge badge-warning badge-sm">{{ low_stock_items|length }} items</span>
+          </div>
+          <p class="card-subtitle">Products that need restocking soon</p>
+        </div>
+      </div>
+
+      <ul class="flex-1 divide-y divide-slate-100">
+        {% for item in low_stock_items %}
+          <li class="flex items-start gap-3.5 px-6 py-3.5">
+            <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {% if item.tone == 'rose' %}bg-rose-50 text-rose-500{% else %}bg-amber-50 text-amber-600{% endif %}">
+              {% icon item.icon "h-[18px] w-[18px]" %}
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold leading-snug text-slate-900">{{ item.name }}</p>
+              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                <p class="text-xs text-slate-500"><span class="font-mono">{{ item.sku }}</span> · {{ item.stock }}</p>
+                {% include "components/status_badge.html" with label=item.status_label variant=item.status_variant dot=True size="sm" only %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="card-footer">
+        <a href="{% url 'inventory:index' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition hover:text-brand-700">
+          Restock in inventory {% icon "arrow-right" "h-4 w-4" %}
+        </a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{# Sample receipt layout — body of the "receipt-modal" dialog on Sales History. #}
+{# Backend: pass a real transaction/receipt context with the same keys. #}
+<div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-5 py-5 font-mono text-[13px] leading-relaxed text-slate-700">
+
+  <div class="text-center">
+    <p class="text-sm font-bold uppercase tracking-[0.16em] text-slate-900">{{ receipt.shop_name }}</p>
+    <p class="mt-1 text-xs text-slate-500">{{ receipt.shop_address }}</p>
+    <p class="text-xs text-slate-500">{{ receipt.shop_phone }}</p>
+  </div>
+
+  <div class="my-4 border-t border-dashed border-slate-300" aria-hidden="true"></div>
+
+  <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+    <dt class="text-slate-500">Receipt</dt>
+    <dd class="text-right font-semibold text-slate-900">{{ receipt.number }}</dd>
+    <dt class="text-slate-500">Date</dt>
+    <dd class="text-right">{{ receipt.datetime }}</dd>
+    <dt class="text-slate-500">Cashier</dt>
+    <dd class="text-right">{{ receipt.cashier }}</dd>
+    <dt class="text-slate-500">Customer</dt>
+    <dd class="text-right">{{ receipt.customer }}</dd>
+  </dl>
+
+  <div class="my-4 border-t border-dashed border-slate-300" aria-hidden="true"></div>
+
+  <table class="w-full text-xs">
+    <thead>
+      <tr class="text-[10px] uppercase tracking-wider text-slate-400">
+        <th scope="col" class="pb-2 text-left font-semibold">Item</th>
+        <th scope="col" class="pb-2 text-center font-semibold">Qty</th>
+        <th scope="col" class="pb-2 text-right font-semibold">Amount</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200/80">
+      {% for item in receipt.items %}
+        <tr>
+          <td class="py-2 pr-3 align-top">
+            <span class="block text-slate-900">{{ item.name }}</span>
+            <span class="block text-[11px] text-slate-400">@ {{ item.unit_price }} each</span>
+          </td>
+          <td class="py-2 text-center align-top tabular-nums">{{ item.qty }}</td>
+          <td class="whitespace-nowrap py-2 text-right align-top tabular-nums text-slate-900">{{ item.line_total }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="my-4 border-t border-dashed border-slate-300" aria-hidden="true"></div>
+
+  <dl class="space-y-1.5 text-xs">
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Subtotal</dt>
+      <dd class="tabular-nums">{{ receipt.subtotal }}</dd>
+    </div>
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Discount</dt>
+      <dd class="tabular-nums">{{ receipt.discount }}</dd>
+    </div>
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Tax (5%)</dt>
+      <dd class="tabular-nums">{{ receipt.tax }}</dd>
+    </div>
+    <div class="mt-2 flex justify-between gap-4 border-t border-slate-300 pt-2.5 text-sm font-bold text-slate-900">
+      <dt>Total</dt>
+      <dd class="tabular-nums">{{ receipt.total }}</dd>
+    </div>
+  </dl>
+
+  <div class="my-4 border-t border-dashed border-slate-300" aria-hidden="true"></div>
+
+  <dl class="space-y-1.5 text-xs">
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Payment method</dt>
+      <dd>{{ receipt.payment_method }}</dd>
+    </div>
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Amount tendered</dt>
+      <dd class="tabular-nums">{{ receipt.amount_tendered }}</dd>
+    </div>
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Change</dt>
+      <dd class="tabular-nums">{{ receipt.change }}</dd>
+    </div>
+  </dl>
+
+  <p class="mt-5 text-center text-xs text-slate-500">{{ receipt.footer }}</p>
+  <p class="mt-1 text-center text-[10px] uppercase tracking-wider text-slate-400">Sample receipt · preview only</p>
+</div>

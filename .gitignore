@@ -1,0 +1,31 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment variables
+.env
+.env.*
+
+# Local SQLite database (created by `manage.py migrate`)
+database/*.sqlite3
+database/*.sqlite3-journal
+database/*.sqlite3-wal
+database/*.sqlite3-
+db.sqlite3
+
+# Django collected static files (created by `collectstatic` for packaging)
+staticfiles/
+
+# Tailwind / Node build tooling
+node_modules/
+npm-debug.log*
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

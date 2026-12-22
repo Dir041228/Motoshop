@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+
+  {% comment %}
+     LEFT — editable shop profile + preferences (preview only)
+     {% endcomment %}
+  <form method="post"
+        class="space-y-6 xl:col-span-2"
+        data-demo-form
+        data-demo-message="Preview only — saving settings will be enabled when the backend is connected.">
+    {% csrf_token %}
+
+    <section class="card" aria-labelledby="shop-info-title">
+      <div class="card-header">
+        <div class="flex items-center gap-3.5">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+            {% icon "store" "h-5 w-5" %}
+          </span>
+          <div>
+            <h2 id="shop-info-title" class="card-title">Shop Information</h2>
+            <p class="card-subtitle">Shown on receipts and used across the system</p>
+          </div>
+        </div>
+        {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 px-6 py-6 sm:grid-cols-2">
+        {% include "components/form_field.html" with name="shop_name" label="Shop name" value=shop.name icon="store" required=True autocomplete="organization" only %}
+        {% include "components/form_field.html" with name="shop_phone" label="Phone number" type="tel" value=shop.phone icon="phone" autocomplete="tel" only %}
+        {% include "components/form_field.html" with name="shop_email" label="Email address" type="email" value=shop.email icon="mail" autocomplete="email" hint="Optional — printed on receipts when provided." only %}
+        {% include "components/form_field.html" with name="currency" label="Currency symbol" value=shop.currency maxlength=3 hint="Shown before every price and total, e.g. $, ₱ or KSh." required=True only %}
+
+        <div class="sm:col-span-2">
+          {% include "components/form_field.html" with name="shop_address" label="Shop address" type="textarea" value=shop.address rows=2 placeholder="Street, city, postal code" only %}
+        </div>
+
+        <div class="sm:col-span-2">
+          {% include "components/form_field.html" with name="receipt_footer" label="Receipt footer message" value=shop.receipt_footer hint="Printed at the bottom of every customer receipt." maxlength=120 only %}
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="preferences-title">
+      <div class="card-header">
+        <div class="flex items-center gap-3.5">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+            {% icon "sliders-horizontal" "h-5 w-5" %}
+          </span>
+          <div>
+            <h2 id="preferences-title" class="card-title">Inventory Preferences</h2>
+            <p class="card-subtitle">Defaults that keep stock levels and lists consistent</p>
+          </div>
+        </div>
+        {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 px-6 py-6 sm:grid-cols-2">
+        {% include "components/form_field.html" with name="low_stock_threshold" label="Default low-stock threshold" type="number" value=shop.low_stock_threshold min_value="0" step="1" hint="Used for products that do not have their own reorder level." only %}
+        {% include "components/form_field.html" with name="page_size" label="Rows per page" type="select" options=page_size_options selected_value=shop.page_size hint="Applies to inventory, sales history and report tables." only %}
+      </div>
+
+      <div class="flex flex-col-reverse gap-2.5 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-xs leading-relaxed text-slate-500">Preview only — your changes are not saved yet.</p>
+        <div class="flex flex-col-reverse gap-2.5 sm:flex-row">
+          <button type="reset" class="btn btn-secondary btn-md">
+            {% icon "refresh-cw" "h-4 w-4" %}<span>Reset Changes</span>
+          </button>
+          <button type="submit" class="btn btn-primary btn-md">
+            {% icon "save" "h-4 w-4" %}<span>Save Settings</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  {% comment %}
+     RIGHT — local storage status + about
+     {% endcomment %}
+  <div class="space-y-6">
+
+    <section class="card" aria-labelledby="storage-title">
+      <div class="card-header">
+        <div class="flex items-center gap-3.5">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            {% icon "hard-drive" "h-5 w-5" %}
+          </span>
+          <div>
+            <h2 id="storage-title" class="card-title">Local Data &amp; Storage</h2>
+            <p class="card-subtitle">Everything stays on this computer</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-5 px-6 py-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50/70 px-4 py-3">
+          <div class="flex items-center gap-2.5 text-sm font-semibold text-emerald-800">
+            {% icon "wifi-off" "h-4 w-4" %}<span>Offline ready</span>
+          </div>
+          {% include "components/status_badge.html" with label="No internet needed" variant="success" dot=True size="sm" only %}
+        </div>
+
+        <dl class="space-y-3 text-sm">
+          <div class="flex items-center justify-between gap-4">
+            <dt class="text-slate-500">Storage</dt>
+            <dd class="text-right font-medium text-slate-900">{{ storage.mode }}</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <dt class="text-slate-500">Database file</dt>
+            <dd class="font-mono text-xs text-slate-700">{{ storage.database_path }}</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <dt class="text-slate-500">Last backup</dt>
+            <dd class="text-right font-medium text-slate-900">{{ storage.last_backup }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="border-t border-slate-100 px-6 py-4">
+        <button type="button"
+                class="btn btn-secondary btn-md w-full"
+                data-demo-toast="Preview only — database backup will be connected by the backend.">
+          {% icon "download" "h-4 w-4" %}<span>Back Up Database</span>
+        </button>
+        <p class="mt-2.5 text-center text-xs leading-relaxed text-slate-400">Copies the local SQLite file to a folder you choose.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="about-title">
+      <div class="card-header">
+        <div class="flex items-center gap-3.5">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink-900 text-white">
+            {% icon "gauge" "h-5 w-5" %}
+          </span>
+          <div>
+            <h2 id="about-title" class="card-title">About MotoShop</h2>
+            <p class="card-subtitle">Offline inventory &amp; cashier system</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-3 px-6 py-5 text-sm">
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-slate-500">Version</span>
+          <span class="font-mono text-xs font-semibold text-slate-700">v{{ storage.app_version }}</span>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-slate-500">Interface</span>
+          <span class="font-medium text-slate-900">Django + Tailwind CSS</span>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <span class="text-slate-500">Mode</span>
+          <span class="font-medium text-slate-900">Single computer</span>
+        </div>
+        <p class="rounded-xl bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
+          Built for motorcycle shops selling parts, accessories and engine oils — with or without an internet connection.
+        </p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

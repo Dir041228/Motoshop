@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {# Period selector + export actions #}
+  <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <form method="get" action="{% url 'reports:index' %}" class="flex items-end gap-2.5">
+      <div class="w-44">
+        {% include "components/form_field.html" with name="period" label="Report period" type="select" options=period_options selected_value=period only %}
+      </div>
+      <button type="submit" class="btn btn-dark btn-md">
+        {% icon "refresh-cw" "h-4 w-4" %}<span>Update</span>
+      </button>
+    </form>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <p class="mr-1 text-sm text-slate-500">
+        Sample figures for <span class="font-semibold text-slate-700">{{ period_label }}</span>
+      </p>
+      <button type="button"
+              class="btn btn-secondary btn-md"
+              data-demo-toast="Preview only — CSV export will be connected by the backend.">
+        {% icon "download" "h-4 w-4" %}<span>Export CSV</span>
+      </button>
+      <button type="button"
+              class="btn btn-secondary btn-md"
+              data-demo-toast="Preview only — printing reports will be connected by the backend.">
+        {% icon "printer" "h-4 w-4" %}<span>Print</span>
+      </button>
+    </div>
+  </div>
+
+  {# Headline metrics (placeholder values from reports.views) #}
+  <section aria-label="Report summary" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    {% for stat in stats %}
+      {% include "components/stat_card.html" with label=stat.label value=stat.value icon=stat.icon tone=stat.tone trend=stat.trend trend_direction=stat.trend_direction hint=stat.hint only %}
+    {% endfor %}
+  </section>
+
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+
+    {# Revenue trend bar chart #}
+    <section class="card xl:col-span-2" aria-labelledby="revenue-trend-title">
+      <div class="card-header">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="revenue-trend-title" class="card-title">{{ revenue_chart.title }}</h2>
+            {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+          </div>
+          <p class="card-subtitle">{{ revenue_chart.subtitle }}</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4 border-b border-slate-100 px-6 py-5">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Total revenue</p>
+          <p class="mt-1 text-lg font-bold tracking-tight text-slate-900 tabular-nums">{{ revenue_chart.total }}</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Weekly average</p>
+          <p class="mt-1 text-lg font-bold tracking-tight text-slate-900 tabular-nums">{{ revenue_chart.average }}</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Best week</p>
+          <p class="mt-1 text-lg font-bold tracking-tight text-slate-900 tabular-nums">{{ revenue_chart.best }}</p>
+        </div>
+      </div>
+
+      <div class="px-6 pb-4 pt-6">
+        <div class="flex h-56 items-end gap-4 sm:gap-8" role="img" aria-label="Bar chart of weekly revenue for the selected period">
+          {% for bar in revenue_chart.bars %}
+            <div class="flex h-full flex-1 flex-col items-center justify-end gap-2">
+              <span class="text-xs font-semibold tabular-nums {% if bar.peak %}text-ink-900{% else %}text-slate-500{% endif %}">{{ bar.amount }}</span>
+              <div class="flex w-full max-w-[64px] flex-1 items-end" title="{{ bar.label }}: {{ bar.amount }}">
+                <div class="w-full rounded-t-lg {% if bar.peak %}bg-ink-900{% else %}bg-brand-500/85{% endif %}"
+                     style="height: {{ bar.height }}%"></div>
+              </div>
+              <span class="whitespace-nowrap text-xs font-medium text-slate-400">{{ bar.label }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card-footer">
+        <p class="text-xs text-slate-500">Gross sales before refunds and discounts.</p>
+        <div class="flex items-center gap-4 text-xs text-slate-500">
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-brand-500" aria-hidden="true"></span>Weekly sales</span>
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-ink-900" aria-hidden="true"></span>Best week</span>
+        </div>
+      </div>
+    </section>
+
+    {# Sales by category #}
+    <section class="card flex flex-col" aria-labelledby="category-sales-title">
+      <div class="card-header">
+        <div>
+          <h2 id="category-sales-title" class="card-title">Sales by Category</h2>
+          <p class="card-subtitle">Where the revenue comes from</p>
+        </div>
+      </div>
+
+      <div class="flex-1 space-y-6 px-6 py-6">
+        {% for category in category_sales %}
+          <div>
+            <div class="flex items-baseline justify-between gap-3">
+              <p class="text-sm font-semibold text-slate-900">{{ category.name }}</p>
+              <p class="text-sm font-bold tabular-nums text-slate-900">{{ category.amount }}</p>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-500">{{ category.note }}</p>
+            <div class="mt-2.5 flex items-center gap-3">
+              <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full {% if category.tone == 'brand' %}bg-brand-500{% elif category.tone == 'sky' %}bg-sky-500{% elif category.tone == 'emerald' %}bg-emerald-500{% else %}bg-slate-400{% endif %}"
+                     style="width: {{ category.width }}%"></div>
+              </div>
+              <span class="w-9 text-right text-xs font-semibold tabular-nums text-slate-500">{{ category.share }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="card-footer">
+        <span class="text-xs text-slate-500">Total for the period</span>
+        <span class="text-sm font-bold tabular-nums text-slate-900">{{ revenue_chart.total }}</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-5">
+
+    {# Top selling products (generic table component) #}
+    <section class="card xl:col-span-3" aria-labelledby="top-products-title">
+      <div class="card-header">
+        <div>
+          <h2 id="top-products-title" class="card-title">Top Selling Products</h2>
+          <p class="card-subtitle">Ranked by units sold in the selected period</p>
+        </div>
+      </div>
+      {% include "components/table.html" with columns=top_products.columns rows=top_products.rows empty_message=top_products.empty_message only %}
+    </section>
+
+    {# Low stock report #}
+    <section class="card flex flex-col xl:col-span-2" aria-labelledby="low-stock-report-title">
+      <div class="card-header">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="low-stock-report-title" class="card-title">Low Stock Report</h2>
+            <span class="badge badge-warning badge-sm">{{ low_stock_items|length }} items</span>
+          </div>
+          <p class="card-subtitle">Items at or below their reorder level</p>
+        </div>
+      </div>
+
+      <ul class="flex-1 divide-y divide-slate-100">
+        {% for item in low_stock_items %}
+          <li class="px-6 py-3.5">
+            <div class="flex items-start justify-between gap-3">
+              <p class="text-sm font-semibold leading-snug text-slate-900">{{ item.name }}</p>
+              {% include "components/status_badge.html" with label=item.status_label variant=item.status_variant dot=True size="sm" only %}
+            </div>
+            <p class="mt-1 text-xs text-slate-500"><span class="font-mono">{{ item.sku }}</span> · {{ item.stock_text }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="card-footer">
+        <a href="{% url 'inventory:index' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition hover:text-brand-700">
+          Open inventory {% icon "arrow-right" "h-4 w-4" %}
+        </a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

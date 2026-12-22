@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {# Inventory summary cards (placeholder values from inventory.views) #}
+  <section aria-label="Inventory summary" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    {% for stat in stats %}
+      {% include "components/stat_card.html" with label=stat.label value=stat.value icon=stat.icon tone=stat.tone trend=stat.trend trend_direction=stat.trend_direction hint=stat.hint only %}
+    {% endfor %}
+  </section>
+
+  {# Product list #}
+  <section class="card" aria-labelledby="product-list-title">
+    <div class="card-header">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h2 id="product-list-title" class="card-title">Product List</h2>
+          {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
+        </div>
+        <p class="card-subtitle">Search, filter and manage every item on the shelves</p>
+      </div>
+      {% include "components/button.html" with label="Add Product" icon="plus" variant="primary" size="md" data_modal_open="product-modal" only %}
+    </div>
+
+    {# Filter toolbar — plain GET form. Backend reads q, category and status. #}
+    <form method="get" action="{% url 'inventory:index' %}"
+          class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-6 py-4 lg:flex-row lg:items-end"
+          role="search">
+      <div class="w-full lg:max-w-sm">
+        {% include "components/form_field.html" with name="q" label="Search products" type="search" icon="search" value=filters.q placeholder="Search by product name or SKU…" autocomplete="off" only %}
+      </div>
+      <div class="w-full sm:w-48">
+        {% include "components/form_field.html" with name="category" label="Category" type="select" options=category_filter_options selected_value=filters.category only %}
+      </div>
+      <div class="w-full sm:w-48">
+        {% include "components/form_field.html" with name="status" label="Stock status" type="select" options=stock_status_options selected_value=filters.status only %}
+      </div>
+      <div class="flex items-center gap-2 lg:ml-auto">
+        <button type="submit" class="btn btn-dark btn-md">
+          {% icon "filter" "h-4 w-4" %}<span>Apply</span>
+        </button>
+        <a href="{% url 'inventory:index' %}" class="btn btn-ghost btn-md">Reset</a>
+      </div>
+    </form>
+
+    {# Rich product table: semantic markup + shared .data-table styles #}
+    <div class="overflow-x-auto">
+      <table class="data-table min-w-[920px]">
+        <thead>
+          <tr>
+            <th scope="col">Product</th>
+            <th scope="col">Category</th>
+            <th scope="col" class="text-right">Selling Price</th>
+            <th scope="col" class="text-right">Stock</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for product in products %}
+            <tr>
+              <td>
+                <div class="flex items-center gap-3.5">
+                  <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl {% if product.category_key == 'parts' %}bg-sky-50 text-sky-600{% elif product.category_key == 'accessories' %}bg-violet-50 text-violet-600{% else %}bg-brand-50 text-brand-600{% endif %}">
+                    {% icon product.icon "h-5 w-5" %}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-slate-900">{{ product.name }}</p>
+                    <p class="mt-0.5 font-mono text-xs text-slate-400">{{ product.sku }}</p>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{{ product.category }}</span>
+              </td>
+              <td class="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{{ product.price }}</td>
+              <td class="whitespace-nowrap text-right">
+                <p class="font-semibold tabular-nums text-slate-900">{{ product.stock }} <span class="text-xs font-normal text-slate-500">{{ product.unit }}</span></p>
+                <p class="mt-0.5 text-xs text-slate-400">Reorder at {{ product.reorder_level }}</p>
+              </td>
+              <td>
+                {% include "components/status_badge.html" with label=product.status_label variant=product.status_variant dot=True only %}
+              </td>
+              <td>
+                <div class="flex items-center justify-end gap-1">
+                  <button type="button"
+                          class="btn btn-ghost btn-icon-sm hover:bg-brand-50 hover:text-brand-600"
+                          data-modal-open="product-modal"
+                          data-modal-title="Edit Product"
+                          title="Edit product"
+                          aria-label="Edit {{ product.name }}">
+                    {% icon "pencil" "h-4 w-4" %}
+                  </button>
+                  <button type="button"
+                          class="btn btn-ghost btn-icon-sm hover:bg-sky-50 hover:text-sky-600"
+                          data-modal-open="stock-modal"
+                          data-modal-title="Adjust Stock"
+                          title="Adjust stock"
+                          aria-label="Adjust stock for {{ product.name }}">
+                    {% icon "sliders-horizontal" "h-4 w-4" %}
+                  </button>
+                  <button type="button"
+                          class="btn btn-ghost btn-icon-sm hover:bg-rose-50 hover:text-rose-600"
+                          data-modal-open="delete-modal"
+                          data-modal-title="Delete Product"
+                          title="Delete product"
+                          aria-label="Delete {{ product.name }}">
+                    {% icon "trash-2" "h-4 w-4" %}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                {% include "components/empty_state.html" with icon="package" title="No products found" description="Try a different search term or add your first product." only %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "components/pagination.html" with summary=pagination.summary current=pagination.current pages=pagination.pages previous_url=pagination.previous_url next_url=pagination.next_url only %}
+  </section>
+</div>
+{% endblock %}
+
+{% block modals %}
+  {# Add / edit product — rich modal with the product form partial as its body #}
+  {% include "components/modal.html" with modal_id="product-modal" title="Add Product" subtitle="Register a new item in the shop catalog." icon="package-plus" tone="brand" size="lg" body_template="inventory/partials/product_form.html" confirm_label="Save Product" confirm_form="product-form" confirm_icon="save" %}
+
+  {# Stock adjustment — rich modal with the stock form partial as its body #}
+  {% include "components/modal.html" with modal_id="stock-modal" title="Adjust Stock" subtitle="Record a stock-in or stock-out movement." icon="sliders-horizontal" tone="brand" body_template="inventory/partials/stock_form.html" confirm_label="Save Adjustment" confirm_form="stock-form" confirm_icon="check" %}
+
+  {# Delete confirmation — simple message modal #}
+  {% include "components/modal.html" with modal_id="delete-modal" title="Delete Product?" message="This will permanently remove the product from the inventory. This action cannot be undone." icon="trash-2" tone="danger" size="sm" confirm_label="Delete Product" confirm_variant="danger" confirm_icon="trash-2" confirm_toast="Preview only — deleting products will be enabled when the backend is connected." %}
+{% endblock %}

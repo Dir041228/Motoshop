@@ -1,0 +1,54 @@
+{% load static ui_tags %}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1a1c21">
+  <title>{% block title %}{{ page_title|default:"Dashboard" }}{% endblock %} · MotoShop</title>
+  <meta name="description" content="MotoShop — offline motorcycle shop inventory and cashier management system.">
+
+  {# All assets are served locally from /static — no CDN, no external requests. #}
+  <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/output.css' %}">
+</head>
+<body class="min-h-full bg-canvas font-sans text-slate-700 antialiased">
+
+  {# Keyboard users can jump straight to the page content #}
+  <a href="#main-content"
+     class="sr-only z-[110] rounded-lg bg-ink-900 px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+    Skip to main content
+  </a>
+
+  <div class="min-h-screen lg:pl-64">
+    {% include "components/sidebar.html" %}
+
+    <div class="flex min-h-screen flex-col">
+      {% include "components/topbar.html" %}
+
+      <main id="main-content" class="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+        <div class="mx-auto w-full max-w-[1600px]">
+          {% block content %}{% endblock %}
+        </div>
+      </main>
+
+      <footer class="flex flex-col items-center justify-between gap-1 px-4 pb-6 text-xs text-slate-400 sm:flex-row sm:px-6 lg:px-8">
+        <p>MotoShop Inventory &amp; POS · v0.1.0 · Offline local mode</p>
+        <p>Frontend preview — sample data only, no database records yet.</p>
+      </footer>
+    </div>
+  </div>
+
+  {# Toast notifications are injected here by static/js/main.js #}
+  <div id="toast-container"
+       class="pointer-events-none fixed right-4 top-4 z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2.5 sm:right-6 sm:top-6"
+       aria-live="polite"
+       aria-atomic="false"></div>
+
+  {# Page-specific modals (components/modal.html) #}
+  {% block modals %}{% endblock %}
+
+  <script src="{% static 'js/main.js' %}" defer></script>
+</body>
+</html>

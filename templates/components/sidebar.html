@@ -1,0 +1,115 @@
+{% load ui_tags %}
+{% with ns=request.resolver_match.namespace %}
+<aside id="sidebar"
+       class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-ink-900 text-zinc-300 shadow-sidebar transition-transform duration-200 ease-out lg:translate-x-0"
+       aria-label="Sidebar navigation">
+
+  {# Brand #}
+  <div class="flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-5">
+    <a href="{% url 'dashboard:index' %}"
+       class="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-[0_8px_20px_-6px_rgba(249,115,22,0.7)]">
+        {% icon "gauge" "h-5 w-5" %}
+      </span>
+      <span class="leading-none">
+        <span class="block text-[17px] font-bold tracking-tight text-white">MotoShop</span>
+        <span class="mt-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500">Inventory &amp; POS</span>
+      </span>
+    </a>
+    <button type="button"
+            class="btn btn-ghost btn-icon-sm text-zinc-400 hover:bg-white/10 hover:text-white lg:hidden"
+            data-sidebar-close
+            aria-label="Close navigation">
+      {% icon "x" "h-5 w-5" %}
+    </button>
+  </div>
+
+  {# Navigation #}
+  <nav class="flex-1 space-y-7 overflow-y-auto px-4 py-6" aria-label="Main menu">
+    <div>
+      <p class="nav-section-label">Main menu</p>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'dashboard:index' %}"
+             class="nav-link {% if ns == 'dashboard' %}nav-link-active{% endif %}"
+             {% if ns == 'dashboard' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "layout-dashboard" "h-5 w-5 shrink-0" %}
+            <span>Dashboard</span>
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'inventory:index' %}"
+             class="nav-link {% if ns == 'inventory' %}nav-link-active{% endif %}"
+             {% if ns == 'inventory' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "package" "h-5 w-5 shrink-0" %}
+            <span>Inventory</span>
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'cashier:index' %}"
+             class="nav-link {% if ns == 'cashier' %}nav-link-active{% endif %}"
+             {% if ns == 'cashier' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "shopping-cart" "h-5 w-5 shrink-0" %}
+            <span>Cashier / POS</span>
+            <span class="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider {% if ns == 'cashier' %}bg-white/20 text-white{% else %}bg-white/[0.06] text-zinc-400{% endif %}">POS</span>
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'sales:index' %}"
+             class="nav-link {% if ns == 'sales' %}nav-link-active{% endif %}"
+             {% if ns == 'sales' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "receipt-text" "h-5 w-5 shrink-0" %}
+            <span>Sales History</span>
+          </a>
+        </li>
+        <li>
+          <a href="{% url 'reports:index' %}"
+             class="nav-link {% if ns == 'reports' %}nav-link-active{% endif %}"
+             {% if ns == 'reports' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "bar-chart-3" "h-5 w-5 shrink-0" %}
+            <span>Reports</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <div>
+      <p class="nav-section-label">System</p>
+      <ul class="space-y-1">
+        <li>
+          <a href="{% url 'settings:index' %}"
+             class="nav-link {% if ns == 'settings' %}nav-link-active{% endif %}"
+             {% if ns == 'settings' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "settings" "h-5 w-5 shrink-0" %}
+            <span>Settings</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  {# Offline status card #}
+  <div class="shrink-0 px-4 pb-5">
+    <div class="rounded-2xl border border-white/[0.06] bg-white/[0.04] p-4">
+      <div class="flex items-center gap-2.5">
+        <span class="relative flex h-2 w-2" aria-hidden="true">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+        </span>
+        <p class="text-sm font-semibold text-white">Offline ready</p>
+      </div>
+      <p class="mt-1.5 text-xs leading-relaxed text-zinc-400">Runs on this computer only. No internet connection is required.</p>
+      <div class="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+        {% icon "hard-drive" "h-3.5 w-3.5" %}
+        <span>Local SQLite database</span>
+      </div>
+    </div>
+  </div>
+</aside>
+
+{# Dimmed backdrop shown behind the off-canvas sidebar on screens below lg #}
+<div id="sidebar-overlay"
+     class="fixed inset-0 z-40 hidden bg-ink-950/60 backdrop-blur-[2px] lg:hidden"
+     data-sidebar-close
+     aria-hidden="true"></div>
+{% endwith %}

@@ -1,0 +1,20 @@
+{% load ui_tags %}
+{# Usage: {% include "components/stat_card.html" with label="Today's Sales" value="$1,284.50" icon="wallet" tone="brand" trend="+12.4%" trend_direction="up" hint="Compared with yesterday" only %} #}
+{# tone: brand, emerald, amber, sky, rose, slate #}
+{# trend_direction: up, down, warning, neutral #}
+<div class="card p-5 sm:p-6">
+  <div class="flex items-start justify-between gap-4">
+    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl {% if tone == 'brand' %}bg-brand-50 text-brand-600{% elif tone == 'emerald' %}bg-emerald-50 text-emerald-600{% elif tone == 'amber' %}bg-amber-50 text-amber-600{% elif tone == 'sky' %}bg-sky-50 text-sky-600{% elif tone == 'rose' %}bg-rose-50 text-rose-600{% else %}bg-slate-100 text-slate-600{% endif %}">
+      {% icon icon|default:"activity" "h-5 w-5" %}
+    </span>
+    {% if trend %}
+      <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold leading-none {% if trend_direction == 'up' %}bg-emerald-50 text-emerald-700{% elif trend_direction == 'down' %}bg-rose-50 text-rose-700{% elif trend_direction == 'warning' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+        {% if trend_direction == 'up' %}{% icon "trending-up" "h-3.5 w-3.5" %}{% elif trend_direction == 'down' %}{% icon "trending-down" "h-3.5 w-3.5" %}{% elif trend_direction == 'warning' %}{% icon "triangle-alert" "h-3.5 w-3.5" %}{% endif %}
+        <span>{{ trend }}</span>
+      </span>
+    {% endif %}
+  </div>
+  <p class="mt-5 text-sm font-medium text-slate-500">{{ label }}</p>
+  <p class="mt-1.5 text-[28px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{{ value }}</p>
+  {% if hint %}<p class="mt-3 text-xs text-slate-400">{{ hint }}</p>{% endif %}
+</div>

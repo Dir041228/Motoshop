@@ -1,0 +1,38 @@
+{% load ui_tags %}
+{% comment %}
+  Usage:
+    {% include "components/button.html" with label="Add Product" icon="plus" variant="primary" size="md" data_modal_open="product-modal" only %}
+  Optional params: href, type, variant (primary|secondary|ghost|danger|danger-soft|dark),
+  size (sm|md|lg), icon, icon_right, icon_class, icon_only, id, name, value, title,
+  aria_label, disabled, data_modal_open, data_modal_title, data_demo_toast, extra_class.
+{% endcomment %}
+{% firstof variant "primary" as btn_variant %}
+{% firstof size "md" as btn_size %}
+{% if href %}
+  <a href="{{ href }}"
+     class="btn btn-{{ btn_variant }} btn-{{ btn_size }}{% if extra_class %} {{ extra_class }}{% endif %}"
+     {% if id %}id="{{ id }}"{% endif %}
+     {% if title %}title="{{ title }}"{% endif %}
+     {% if aria_label %}aria-label="{{ aria_label }}"{% endif %}
+     {% if data_demo_toast %}data-demo-toast="{{ data_demo_toast }}"{% endif %}>
+    {% if icon %}{% icon icon icon_class|default:"h-4 w-4" %}{% endif %}
+    <span>{{ label }}</span>
+    {% if icon_right %}{% icon icon_right icon_class|default:"h-4 w-4" %}{% endif %}
+  </a>
+{% else %}
+  <button type="{{ type|default:'button' }}"
+          class="btn btn-{{ btn_variant }} {% if icon_only %}{% if btn_size == 'sm' %}btn-icon-sm{% else %}btn-icon{% endif %}{% else %}btn-{{ btn_size }}{% endif %}{% if extra_class %} {{ extra_class }}{% endif %}"
+          {% if id %}id="{{ id }}"{% endif %}
+          {% if name %}name="{{ name }}"{% endif %}
+          {% if value %}value="{{ value }}"{% endif %}
+          {% if title %}title="{{ title }}"{% endif %}
+          {% if aria_label %}aria-label="{{ aria_label }}"{% endif %}
+          {% if data_modal_open %}data-modal-open="{{ data_modal_open }}"{% endif %}
+          {% if data_modal_title %}data-modal-title="{{ data_modal_title }}"{% endif %}
+          {% if data_demo_toast %}data-demo-toast="{{ data_demo_toast }}"{% endif %}
+          {% if disabled %}disabled{% endif %}>
+    {% if icon %}{% icon icon icon_class|default:"h-4 w-4" %}{% endif %}
+    {% if not icon_only %}<span>{{ label }}</span>{% endif %}
+    {% if icon_right %}{% icon icon_right icon_class|default:"h-4 w-4" %}{% endif %}
+  </button>
+{% endif %}

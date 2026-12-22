@@ -1,0 +1,33 @@
+{% load ui_tags %}
+{# Product create/edit form fields — body of the "product-modal" dialog. #}
+{# Preview only: data-demo-form stops submission and shows a toast (main.js). #}
+{# Backend: render a ProductForm here (or include form_field with field=form.name) and remove data-demo-form. #}
+<form id="product-form" method="post" data-demo-form
+      data-demo-message="Preview only — saving products will be enabled when the backend is connected."
+      class="space-y-5">
+  {% csrf_token %}
+
+  <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+    <div class="sm:col-span-2">
+      {% include "components/form_field.html" with name="name" label="Product name" placeholder="e.g. Brake Pad Set – Front" icon="tag" required=True autocomplete="off" only %}
+    </div>
+
+    {% include "components/form_field.html" with name="sku" label="SKU" placeholder="e.g. BRK-1001" hint="Unique code used for searching and product labels." required=True input_class="font-mono uppercase placeholder:normal-case" autocomplete="off" only %}
+    {% include "components/form_field.html" with name="category" label="Category" type="select" options=product_category_options required=True only %}
+
+    {% include "components/form_field.html" with name="price" label="Selling price" type="number" prefix="$" placeholder="0.00" step="0.01" min_value="0" required=True only %}
+    {% include "components/form_field.html" with name="reorder_level" label="Reorder level" type="number" placeholder="0" min_value="0" step="1" hint="Flag as low stock at or below this quantity." required=True only %}
+
+    {% include "components/form_field.html" with name="stock_quantity" label="Stock quantity" type="number" placeholder="0" min_value="0" step="1" required=True only %}
+    {% include "components/form_field.html" with name="unit" label="Unit" type="select" options=unit_options selected_value="pcs" required=True only %}
+
+    <div class="sm:col-span-2">
+      {% include "components/form_field.html" with name="description" label="Description" type="textarea" rows=3 placeholder="Brand, compatibility notes or other details (optional)." only %}
+    </div>
+  </div>
+
+  <p class="flex items-start gap-2.5 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">
+    {% icon "info" "mt-0.5 h-4 w-4 shrink-0 text-slate-400" %}
+    <span>Preview only — this form is not saved yet. Field names and layout are ready for the backend <span class="font-mono text-slate-600">ProductForm</span>.</span>
+  </p>
+</form>

@@ -1,0 +1,12 @@
+{% load ui_tags %}
+{# Usage: {% include "components/status_badge.html" with label="Paid" variant="success" dot=True %} #}
+{# Variants: success, warning, danger, info, brand, neutral (default) #}
+{% firstof variant "neutral" as badge_variant %}
+<span class="badge {% if badge_variant == 'success' %}badge-success{% elif badge_variant == 'warning' %}badge-warning{% elif badge_variant == 'danger' %}badge-danger{% elif badge_variant == 'info' %}badge-info{% elif badge_variant == 'brand' %}badge-brand{% else %}badge-neutral{% endif %}{% if size == 'sm' %} badge-sm{% endif %}">
+  {% if dot %}
+    <span class="h-1.5 w-1.5 shrink-0 rounded-full {% if badge_variant == 'success' %}bg-emerald-500{% elif badge_variant == 'warning' %}bg-amber-500{% elif badge_variant == 'danger' %}bg-rose-500{% elif badge_variant == 'info' %}bg-sky-500{% elif badge_variant == 'brand' %}bg-brand-500{% else %}bg-slate-400{% endif %}" aria-hidden="true"></span>
+  {% elif icon %}
+    {% icon icon "h-3.5 w-3.5 shrink-0" %}
+  {% endif %}
+  <span>{{ label }}</span>
+</span>

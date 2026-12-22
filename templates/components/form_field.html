@@ -1,0 +1,94 @@
+{% load ui_tags %}
+{% comment %}
+  Reusable form field.
+
+  A) Frontend / placeholder mode (default):
+       {% include "components/form_field.html" with name="name" label="Product name" placeholder="e.g. Brake Pad Set" icon="tag" required=True only %}
+
+       Params: name, label, type (text|email|tel|number|date|search|password|select|textarea),
+               id, value, placeholder, hint, error, required, disabled, readonly,
+               options (list of {value, label}), selected_value, rows,
+               icon | prefix | suffix (leading/trailing adornments),
+               min_value, max_value, step, maxlength, autocomplete, input_class
+
+  B) Backend / Django form mode:
+       {% include "components/form_field.html" with field=form.name only %}
+       Renders a BoundField (label, widget, help_text, errors). Style widgets in
+       forms.py with attrs={"class": "form-input"} (or form-select / form-textarea).
+{% endcomment %}
+{% if field %}
+  <div{% if wrapper_class %} class="{{ wrapper_class }}"{% endif %}>
+    <label for="{{ field.id_for_label }}" class="form-label">
+      {{ field.label }}{% if field.field.required %}<span class="ml-0.5 text-rose-500" aria-hidden="true">*</span>{% endif %}
+    </label>
+    {{ field }}
+    {% if field.help_text %}<p class="form-help">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}
+      <p class="form-error">{% icon "circle-alert" "h-3.5 w-3.5 shrink-0" %}<span>{{ error }}</span></p>
+    {% endfor %}
+  </div>
+{% else %}
+  {% firstof type "text" as field_type %}
+  {% firstof id name as field_id %}
+  <div{% if wrapper_class %} class="{{ wrapper_class }}"{% endif %}>
+    {% if label %}
+      <label for="{{ field_id }}" class="form-label">
+        {{ label }}{% if required %}<span class="ml-0.5 text-rose-500" aria-hidden="true">*</span>{% endif %}
+      </label>
+    {% endif %}
+
+    {% if field_type == "select" %}
+      <select id="{{ field_id }}"
+              name="{{ name }}"
+              class="form-select{% if error %} form-input-error{% endif %}{% if input_class %} {{ input_class }}{% endif %}"
+              {% if required %}required{% endif %}
+              {% if disabled %}disabled{% endif %}>
+        {% for option in options %}
+          <option value="{{ option.value }}"{% if option.value == selected_value %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+
+    {% elif field_type == "textarea" %}
+      <textarea id="{{ field_id }}"
+                name="{{ name }}"
+                rows="{{ rows|default:3 }}"
+                class="form-textarea{% if error %} form-input-error{% endif %}{% if input_class %} {{ input_class }}{% endif %}"
+                {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+                {% if required %}required{% endif %}
+                {% if disabled %}disabled{% endif %}
+                {% if readonly %}readonly{% endif %}>{{ value }}</textarea>
+
+    {% else %}
+      <div class="relative">
+        {% if icon %}
+          <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">{% icon icon "h-4 w-4" %}</span>
+        {% elif prefix %}
+          <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-slate-400">{{ prefix }}</span>
+        {% endif %}
+        <input id="{{ field_id }}"
+               name="{{ name }}"
+               type="{{ field_type }}"
+               value="{{ value }}"
+               class="form-input{% if icon or prefix %} pl-10{% endif %}{% if suffix %} pr-10{% endif %}{% if error %} form-input-error{% endif %}{% if input_class %} {{ input_class }}{% endif %}"
+               {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+               {% if required %}required{% endif %}
+               {% if disabled %}disabled{% endif %}
+               {% if readonly %}readonly{% endif %}
+               {% if step %}step="{{ step }}"{% endif %}
+               {% if min_value or min_value == 0 %}min="{{ min_value }}"{% endif %}
+               {% if max_value or max_value == 0 %}max="{{ max_value }}"{% endif %}
+               {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+               {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}>
+        {% if suffix %}
+          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-sm font-medium text-slate-400">{{ suffix }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if error %}
+      <p class="form-error">{% icon "circle-alert" "h-3.5 w-3.5 shrink-0" %}<span>{{ error }}</span></p>
+    {% elif hint %}
+      <p class="form-help">{{ hint }}</p>
+    {% endif %}
+  </div>
+{% endif %}

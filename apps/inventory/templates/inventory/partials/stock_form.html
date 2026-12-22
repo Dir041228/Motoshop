@@ -1,0 +1,25 @@
+{% load ui_tags %}
+{# Stock adjustment form fields — body of the "stock-modal" dialog. #}
+{# Preview only: data-demo-form stops submission and shows a toast (main.js). #}
+<form id="stock-form" method="post" data-demo-form
+      data-demo-message="Preview only — stock adjustments will be enabled when the backend is connected."
+      class="space-y-5">
+  {% csrf_token %}
+
+  {% include "components/form_field.html" with name="product" label="Product" type="select" options=stock_product_options required=True only %}
+  {% include "components/form_field.html" with name="adjustment_type" label="Adjustment type" type="select" options=adjustment_type_options selected_value="in" required=True only %}
+
+  <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+    <div>
+      {% include "components/form_field.html" with name="quantity" label="Quantity" type="number" placeholder="0" min_value="1" step="1" required=True hint="Positive whole number." only %}
+    </div>
+    <div class="sm:col-span-2">
+      {% include "components/form_field.html" with name="reason" label="Reason or note" type="textarea" rows=2 placeholder="e.g. Supplier delivery, damaged item, stock count correction" only %}
+    </div>
+  </div>
+
+  <p class="flex items-start gap-2.5 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">
+    {% icon "info" "mt-0.5 h-4 w-4 shrink-0 text-slate-400" %}
+    <span>Preview only — stock movements are not recorded yet. The backend will validate the quantity and log the adjustment.</span>
+  </p>
+</form>

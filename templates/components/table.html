@@ -1,0 +1,46 @@
+{% load ui_tags %}
+{% comment %}
+  Generic data table for simple tabular data.
+
+  Usage:
+    {% include "components/table.html" with columns=table.columns rows=table.rows empty_message=table.empty_message only %}
+
+  columns: [{"label": "Receipt"}, {"label": "Amount", "align": "right"}]
+  rows:    [{"cells": [ {"text": "TX-0001", "class": "font-semibold"},
+                        {"text": "$12.00", "align": "right", "class": "tabular-nums"},
+                        {"badge": "Paid", "badge_variant": "success", "badge_dot": True} ]}]
+
+  For rich rows (product thumbnails, action buttons, etc.) write a semantic
+  <table class="data-table"> directly and use components/status_badge.html
+  inside the cells — the shared look comes from the .data-table CSS classes.
+{% endcomment %}
+<div class="overflow-x-auto">
+  <table class="data-table">
+    <thead>
+      <tr>
+        {% for col in columns %}
+          <th scope="col" class="{% if col.align == 'right' %}text-right{% elif col.align == 'center' %}text-center{% endif %}">{{ col.label }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          {% for cell in row.cells %}
+            <td{% if cell.align or cell.class %} class="{% if cell.align == 'right' %}text-right{% elif cell.align == 'center' %}text-center{% endif %}{% if cell.class %}{% if cell.align %} {% endif %}{{ cell.class }}{% endif %}"{% endif %}>
+              {% if cell.badge %}
+                {% include "components/status_badge.html" with label=cell.badge variant=cell.badge_variant dot=cell.badge_dot only %}
+              {% else %}
+                {{ cell.text }}
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="{{ columns|length }}" class="px-6 py-10 text-center text-sm text-slate-500">{{ empty_message|default:"Nothing to display yet." }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
