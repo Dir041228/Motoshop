@@ -389,6 +389,14 @@
     initDemoHooks();
     initKeyboard();
     initPosCategoryFilter();
+
+    // Server-side validation errors can ask a modal to open on page load:
+    //   <span data-auto-open="product-modal" hidden></span>
+    var autoOpen = document.querySelector("[data-auto-open]");
+    if (autoOpen) {
+      var autoModal = document.getElementById(autoOpen.dataset.autoOpen);
+      if (autoModal) openModal(autoModal, null);
+    }
   }
 
   if (document.readyState === "loading") {

@@ -6,7 +6,7 @@
 {% block content %}
 <div class="space-y-6">
 
-  {# Today's sales summary (placeholder values from sales.views) #}
+  {# Today's sales summary #}
   <section aria-label="Sales summary" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
     {% for stat in stats %}
       {% include "components/stat_card.html" with label=stat.label value=stat.value icon=stat.icon tone=stat.tone trend=stat.trend trend_direction=stat.trend_direction hint=stat.hint only %}
@@ -17,20 +17,15 @@
   <section class="card" aria-labelledby="transactions-title">
     <div class="card-header">
       <div>
-        <div class="flex items-center gap-2.5">
-          <h2 id="transactions-title" class="card-title">Transaction History</h2>
-          {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
-        </div>
+        <h2 id="transactions-title" class="card-title">Transaction History</h2>
         <p class="card-subtitle">Every sale recorded at the counter, newest first</p>
       </div>
-      <button type="button"
-              class="btn btn-secondary btn-md"
-              data-demo-toast="Preview only — exporting CSV will be connected by the backend.">
+      <a href="{% url 'sales:export' %}?{{ export_query }}" class="btn btn-secondary btn-md">
         {% icon "download" "h-4 w-4" %}<span>Export CSV</span>
-      </button>
+      </a>
     </div>
 
-    {# Filter toolbar — plain GET form. Backend reads q, period and status. #}
+    {# Filter toolbar — plain GET form #}
     <form method="get" action="{% url 'sales:index' %}"
           class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-6 py-4 lg:flex-row lg:items-end"
           role="search">
@@ -51,7 +46,7 @@
       </div>
     </form>
 
-    {# Rich transaction table (semantic markup + shared .data-table styles) #}
+    {# Transaction table #}
     <div class="overflow-x-auto">
       <table class="data-table min-w-[980px]">
         <thead>
@@ -87,7 +82,7 @@
               <td class="text-right">
                 <button type="button"
                         class="btn btn-secondary btn-sm"
-                        data-modal-open="receipt-modal"
+                        data-modal-open="receipt-modal-{{ tx.id }}"
                         aria-label="View receipt {{ tx.receipt }}">
                   {% icon "eye" "h-4 w-4" %}<span>View</span>
                 </button>
@@ -104,12 +99,14 @@
       </table>
     </div>
 
-    {% include "components/pagination.html" with summary=pagination.summary current=pagination.current pages=pagination.pages previous_url=pagination.previous_url next_url=pagination.next_url only %}
+    {% include "components/pagination.html" with summary=pagination.summary current=pagination.current pages=pagination.pages previous_url=pagination.previous_url next_url=pagination.next_url page_query=pagination.page_query only %}
   </section>
 </div>
 {% endblock %}
 
 {% block modals %}
-  {# Receipt preview — body comes from sales/partials/receipt_preview.html #}
-  {% include "components/modal.html" with modal_id="receipt-modal" title="Receipt Preview" subtitle="Sample receipt for TX-2026-0086" icon="receipt-text" tone="brand" size="md" body_template="sales/partials/receipt_preview.html" confirm_label="Print Receipt" confirm_variant="secondary" confirm_icon="printer" confirm_toast="Preview only — receipt printing will be connected by the backend." cancel_label="Close" %}
+  {# One receipt preview dialog per transaction row #}
+  {% for tx in transactions %}
+    {% include "components/modal.html" with modal_id=tx.modal_id title="Receipt Preview" subtitle=tx.receipt icon="receipt-text" tone="brand" size="md" receipt=tx.receipt_context body_template="sales/partials/receipt_preview.html" confirm_label="Open Receipt / Print" confirm_href=tx.receipt_url cancel_label="Close" %}
+  {% endfor %}
 {% endblock %}

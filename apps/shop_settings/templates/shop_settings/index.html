@@ -10,10 +10,17 @@
      LEFT — editable shop profile + preferences (preview only)
      {% endcomment %}
   <form method="post"
-        class="space-y-6 xl:col-span-2"
-        data-demo-form
-        data-demo-message="Preview only — saving settings will be enabled when the backend is connected.">
+        action="{% url 'settings:save' %}"
+        class="space-y-6 xl:col-span-2">
     {% csrf_token %}
+
+    {% if form.errors %}
+      <div class="flex items-start gap-2.5 rounded-xl bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-700">
+        {% icon "circle-alert" "mt-0.5 h-4 w-4 shrink-0" %}
+        <div>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        <p>Please check the highlighted fields below.</p></div>
+      </div>
+    {% endif %}
 
     <section class="card" aria-labelledby="shop-info-title">
       <div class="card-header">
@@ -26,21 +33,20 @@
             <p class="card-subtitle">Shown on receipts and used across the system</p>
           </div>
         </div>
-        {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
       </div>
 
       <div class="grid grid-cols-1 gap-5 px-6 py-6 sm:grid-cols-2">
-        {% include "components/form_field.html" with name="shop_name" label="Shop name" value=shop.name icon="store" required=True autocomplete="organization" only %}
-        {% include "components/form_field.html" with name="shop_phone" label="Phone number" type="tel" value=shop.phone icon="phone" autocomplete="tel" only %}
-        {% include "components/form_field.html" with name="shop_email" label="Email address" type="email" value=shop.email icon="mail" autocomplete="email" hint="Optional — printed on receipts when provided." only %}
-        {% include "components/form_field.html" with name="currency" label="Currency symbol" value=shop.currency maxlength=3 hint="Shown before every price and total, e.g. $, ₱ or KSh." required=True only %}
+        {% include "components/form_field.html" with field=form.shop_name only %}
+        {% include "components/form_field.html" with field=form.shop_phone only %}
+        {% include "components/form_field.html" with field=form.shop_email only %}
+        {% include "components/form_field.html" with field=form.currency only %}
 
         <div class="sm:col-span-2">
-          {% include "components/form_field.html" with name="shop_address" label="Shop address" type="textarea" value=shop.address rows=2 placeholder="Street, city, postal code" only %}
+          {% include "components/form_field.html" with field=form.shop_address only %}
         </div>
 
         <div class="sm:col-span-2">
-          {% include "components/form_field.html" with name="receipt_footer" label="Receipt footer message" value=shop.receipt_footer hint="Printed at the bottom of every customer receipt." maxlength=120 only %}
+          {% include "components/form_field.html" with field=form.receipt_footer only %}
         </div>
       </div>
     </section>
@@ -56,16 +62,15 @@
             <p class="card-subtitle">Defaults that keep stock levels and lists consistent</p>
           </div>
         </div>
-        {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
       </div>
 
       <div class="grid grid-cols-1 gap-5 px-6 py-6 sm:grid-cols-2">
-        {% include "components/form_field.html" with name="low_stock_threshold" label="Default low-stock threshold" type="number" value=shop.low_stock_threshold min_value="0" step="1" hint="Used for products that do not have their own reorder level." only %}
-        {% include "components/form_field.html" with name="page_size" label="Rows per page" type="select" options=page_size_options selected_value=shop.page_size hint="Applies to inventory, sales history and report tables." only %}
+        {% include "components/form_field.html" with field=form.low_stock_threshold only %}
+        {% include "components/form_field.html" with field=form.page_size only %}
       </div>
 
       <div class="flex flex-col-reverse gap-2.5 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-xs leading-relaxed text-slate-500">Preview only — your changes are not saved yet.</p>
+        <p class="text-xs leading-relaxed text-slate-500">Changes apply to new sales and page lists right away.</p>
         <div class="flex flex-col-reverse gap-2.5 sm:flex-row">
           <button type="reset" class="btn btn-secondary btn-md">
             {% icon "refresh-cw" "h-4 w-4" %}<span>Reset Changes</span>
@@ -121,12 +126,13 @@
       </div>
 
       <div class="border-t border-slate-100 px-6 py-4">
-        <button type="button"
-                class="btn btn-secondary btn-md w-full"
-                data-demo-toast="Preview only — database backup will be connected by the backend.">
-          {% icon "download" "h-4 w-4" %}<span>Back Up Database</span>
-        </button>
-        <p class="mt-2.5 text-center text-xs leading-relaxed text-slate-400">Copies the local SQLite file to a folder you choose.</p>
+        <form method="post" action="{% url 'settings:backup' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-secondary btn-md w-full">
+            {% icon "download" "h-4 w-4" %}<span>Back Up Database</span>
+          </button>
+        </form>
+        <p class="mt-2.5 text-center text-xs leading-relaxed text-slate-400">Saves a copy of the local SQLite file in database/backups/.</p>
       </div>
     </section>
 

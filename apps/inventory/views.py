@@ -1,177 +1,26 @@
-"""Inventory views.
+"""Inventory views: list, search/filter, create/edit, archive and stock adjust."""
 
-The listing and modal option lists below are SAMPLE DISPLAY DATA. No models,
-queries, filtering or writes happen yet. When the backend is integrated it
-should read GET filters (q, category, status, page), query products, and pass
-the same context keys (see docs/BACKEND_INTEGRATION.md -> "Inventory").
-"""
+from decimal import Decimal
 
-from django.shortcuts import render
+from django.contrib import messages
+from django.db import transaction
+from django.db.models import F, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
-# ---------------------------------------------------------------------------
-# SAMPLE DATA — remove when backend integration lands
-# ---------------------------------------------------------------------------
-SAMPLE_STATS = [
-    {
-        "label": "Total Products",
-        "value": "248",
-        "icon": "package",
-        "tone": "sky",
-        "trend": "3 categories",
-        "trend_direction": "neutral",
-        "hint": "Parts, accessories and engine oils",
-    },
-    {
-        "label": "Stock Value",
-        "value": "$18,420.00",
-        "icon": "wallet",
-        "tone": "brand",
-        "trend": "At selling price",
-        "trend_direction": "neutral",
-        "hint": "Estimated value of items on hand",
-    },
-    {
-        "label": "Low Stock Items",
-        "value": "12",
-        "icon": "triangle-alert",
-        "tone": "amber",
-        "trend": "Reorder soon",
-        "trend_direction": "warning",
-        "hint": "At or below their reorder level",
-    },
-    {
-        "label": "Out of Stock",
-        "value": "3",
-        "icon": "circle-alert",
-        "tone": "rose",
-        "trend": "Unavailable",
-        "trend_direction": "neutral",
-        "hint": "Cannot be sold in the cashier",
-    },
-]
+from apps.core.formatting import format_money
+from apps.core.pagination import build_pagination, paginate
+from apps.shop_settings.models import ShopSettings
 
-SAMPLE_PRODUCTS = [
-    {
-        "name": "Brake Pad Set – Front",
-        "sku": "BRK-1001",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "wrench",
-        "price": "$24.50",
-        "stock": 3,
-        "unit": "pcs",
-        "reorder_level": 8,
-        "status_label": "Low Stock",
-        "status_variant": "warning",
-    },
-    {
-        "name": "Engine Oil 10W-40 (1L)",
-        "sku": "OIL-2004",
-        "category": "Engine Oils",
-        "category_key": "oils",
-        "icon": "droplet",
-        "price": "$12.75",
-        "stock": 2,
-        "unit": "bottles",
-        "reorder_level": 12,
-        "status_label": "Low Stock",
-        "status_variant": "warning",
-    },
-    {
-        "name": "Oil Filter – Universal",
-        "sku": "FLT-3002",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "settings",
-        "price": "$8.50",
-        "stock": 0,
-        "unit": "pcs",
-        "reorder_level": 10,
-        "status_label": "Out of Stock",
-        "status_variant": "danger",
-    },
-    {
-        "name": "Full-Face Helmet – Matte Black",
-        "sku": "ACC-1105",
-        "category": "Accessories",
-        "category_key": "accessories",
-        "icon": "tag",
-        "price": "$79.00",
-        "stock": 14,
-        "unit": "pcs",
-        "reorder_level": 5,
-        "status_label": "In Stock",
-        "status_variant": "success",
-    },
-    {
-        "name": "Drive Chain 428H-120L",
-        "sku": "CHN-4007",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "layers",
-        "price": "$18.25",
-        "stock": 22,
-        "unit": "pcs",
-        "reorder_level": 6,
-        "status_label": "In Stock",
-        "status_variant": "success",
-    },
-    {
-        "name": "Engine Oil 20W-50 (1L)",
-        "sku": "OIL-2011",
-        "category": "Engine Oils",
-        "category_key": "oils",
-        "icon": "droplet",
-        "price": "$13.50",
-        "stock": 36,
-        "unit": "bottles",
-        "reorder_level": 12,
-        "status_label": "In Stock",
-        "status_variant": "success",
-    },
-    {
-        "name": "Iridium Spark Plug",
-        "sku": "SPK-5003",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "box",
-        "price": "$9.75",
-        "stock": 5,
-        "unit": "pcs",
-        "reorder_level": 10,
-        "status_label": "Low Stock",
-        "status_variant": "warning",
-    },
-    {
-        "name": "Riding Gloves – Textile",
-        "sku": "ACC-1120",
-        "category": "Accessories",
-        "category_key": "accessories",
-        "icon": "tag",
-        "price": "$21.00",
-        "stock": 18,
-        "unit": "pairs",
-        "reorder_level": 6,
-        "status_label": "In Stock",
-        "status_variant": "success",
-    },
-]
-
-# Option lists are passed from the view so templates never hard-code choices
-# and the backend can supply ModelChoiceField / TextChoices values later.
-CATEGORY_FILTER_OPTIONS = [
-    {"value": "", "label": "All categories"},
-    {"value": "parts", "label": "Parts"},
-    {"value": "accessories", "label": "Accessories"},
-    {"value": "oils", "label": "Engine Oils"},
-]
-
-PRODUCT_CATEGORY_OPTIONS = [
-    {"value": "", "label": "Select category"},
-    {"value": "parts", "label": "Parts"},
-    {"value": "accessories", "label": "Accessories"},
-    {"value": "oils", "label": "Engine Oils"},
-]
+from .forms import ProductForm, StockAdjustmentForm
+from .models import Category, Product, StockMovement
+from .services import (
+    StockAdjustmentError,
+    adjust_stock,
+    category_key,
+    product_display_icon,
+)
 
 STOCK_STATUS_OPTIONS = [
     {"value": "", "label": "All stock levels"},
@@ -180,58 +29,269 @@ STOCK_STATUS_OPTIONS = [
     {"value": "out_of_stock", "label": "Out of stock"},
 ]
 
-UNIT_OPTIONS = [
-    {"value": "pcs", "label": "Pieces (pcs)"},
-    {"value": "bottles", "label": "Bottles"},
-    {"value": "pairs", "label": "Pairs"},
-    {"value": "sets", "label": "Sets"},
-    {"value": "liters", "label": "Liters"},
-]
-
-ADJUSTMENT_TYPE_OPTIONS = [
-    {"value": "in", "label": "Stock in — received or added"},
-    {"value": "out", "label": "Stock out — damaged, returned or correction"},
-]
-
-# Product choices for the "Adjust Stock" modal select.
-STOCK_PRODUCT_OPTIONS = [{"value": "", "label": "Select a product"}]
-for _product in SAMPLE_PRODUCTS:
-    STOCK_PRODUCT_OPTIONS.append(
-        {"value": _product["sku"], "label": f"{_product['name']} · {_product['sku']}"}
-    )
-
-SAMPLE_PAGINATION = {
-    "summary": "Showing 1–8 of 248 products",
-    "current": 1,
-    "pages": [1, 2, 3, "ellipsis", 31],
-    "previous_url": "",
-    "next_url": "?page=2",
+STATUS_VARIANTS = {
+    "in_stock": "success",
+    "low_stock": "warning",
+    "out_of_stock": "danger",
 }
 
 
-def index(request):
-    """Inventory listing page (placeholder content only)."""
-    # Keep the filter controls in sync with the query string on reload.
-    # The backend will use exactly these GET parameters to filter the queryset.
-    filters = {
-        "q": request.GET.get("q", ""),
-        "category": request.GET.get("category", ""),
-        "status": request.GET.get("status", ""),
-    }
+def _product_rows(products, currency):
+    rows = []
+    for product in products:
+        rows.append(
+            {
+                "id": product.pk,
+                "name": product.name,
+                "sku": product.sku,
+                "brand": product.brand,
+                "category": product.category.name,
+                "category_key": category_key(product.category),
+                "category_id": product.category_id,
+                "icon": product_display_icon(product),
+                "price": format_money(product.price, currency),
+                "raw_price": product.price,
+                "stock": product.stock_quantity,
+                "unit": product.unit,
+                "reorder_level": product.reorder_level,
+                "status_label": product.stock_status_label,
+                "status_variant": STATUS_VARIANTS[product.stock_status],
+                # Values for the shared edit dialog (filled by page JavaScript).
+                "cost_price": product.cost_price,
+                "description": product.description,
+            }
+        )
+    return rows
+
+
+def _stats(products_qs, currency):
+    total_products = products_qs.count()
+    stock_value = sum(
+        (
+            price * stock
+            for price, stock in products_qs.values_list("price", "stock_quantity")
+        ),
+        Decimal("0.00"),
+    )
+    low_stock_count = products_qs.filter(stock_quantity__lte=F("reorder_level")).count()
+    out_of_stock_count = products_qs.filter(stock_quantity=0).count()
+    return [
+        {
+            "label": "Total Products",
+            "value": str(total_products),
+            "icon": "package",
+            "tone": "sky",
+            "trend": "3 categories",
+            "trend_direction": "neutral",
+            "hint": "Parts, accessories and engine oils",
+        },
+        {
+            "label": "Stock Value",
+            "value": format_money(stock_value, currency),
+            "icon": "wallet",
+            "tone": "brand",
+            "trend": "At selling price",
+            "trend_direction": "neutral",
+            "hint": "Estimated value of items on hand",
+        },
+        {
+            "label": "Low Stock Items",
+            "value": str(low_stock_count),
+            "icon": "triangle-alert",
+            "tone": "amber",
+            "trend": "Reorder soon",
+            "trend_direction": "warning",
+            "hint": "At or below their reorder level",
+        },
+        {
+            "label": "Out of Stock",
+            "value": str(out_of_stock_count),
+            "icon": "circle-alert",
+            "tone": "rose",
+            "trend": "Unavailable",
+            "trend_direction": "neutral",
+            "hint": "Cannot be sold in the cashier",
+        },
+    ]
+
+
+def _page_context(
+    request,
+    *,
+    form=None,
+    stock_form=None,
+    open_modal="",
+    product_form_action="",
+    stock_form_action="",
+    stock_selected_product="",
+):
+    settings_row = ShopSettings.load()
+    currency = settings_row.currency
+
+    active_products = Product.objects.filter(is_active=True)
+    all_products = active_products.select_related("category")
+
+    q = (request.GET.get("q") or "").strip()
+    category = (request.GET.get("category") or "").strip()
+    status = (request.GET.get("status") or "").strip()
+    if status not in {"in_stock", "low_stock", "out_of_stock"}:
+        status = ""
+
+    filtered = all_products
+    if q:
+        filtered = filtered.filter(Q(name__icontains=q) | Q(sku__icontains=q))
+    if category:
+        filtered = filtered.filter(category__slug=category)
+    if status == "in_stock":
+        filtered = filtered.filter(stock_quantity__gt=F("reorder_level")).filter(
+            stock_quantity__gt=0
+        )
+    elif status == "low_stock":
+        filtered = filtered.filter(stock_quantity__lte=F("reorder_level")).filter(
+            stock_quantity__gt=0
+        )
+    elif status == "out_of_stock":
+        filtered = filtered.filter(stock_quantity=0)
+
+    filtered = filtered.order_by("name", "id")
+    page_obj = paginate(filtered, request.GET.get("page"), settings_row.page_size)
+    pagination = build_pagination(page_obj, request.GET, "products")
+
+    categories = list(Category.objects.filter(is_active=True).order_by("name"))
+    category_filter_options = [{"value": "", "label": "All categories"}] + [
+        {"value": c.slug, "label": c.name} for c in categories
+    ]
+    stock_product_options = [{"value": "", "label": "Select a product"}] + [
+        {"value": p.pk, "label": f"{p.name} · {p.sku}"}
+        for p in active_products.order_by("name", "id")
+    ]
 
     context = {
         "page_title": "Inventory",
         "page_subtitle": "Manage motorcycle parts, accessories and engine oils.",
-        "stats": SAMPLE_STATS,
-        "products": SAMPLE_PRODUCTS,
-        "filters": filters,
-        "category_filter_options": CATEGORY_FILTER_OPTIONS,
+        "stats": _stats(active_products, currency),
+        "products": _product_rows(page_obj.object_list, currency),
+        "filters": {"q": q, "category": category, "status": status},
+        "category_filter_options": category_filter_options,
         "stock_status_options": STOCK_STATUS_OPTIONS,
-        # Modal form choices
-        "product_category_options": PRODUCT_CATEGORY_OPTIONS,
-        "unit_options": UNIT_OPTIONS,
-        "adjustment_type_options": ADJUSTMENT_TYPE_OPTIONS,
-        "stock_product_options": STOCK_PRODUCT_OPTIONS,
-        "pagination": SAMPLE_PAGINATION,
+        "stock_product_options": stock_product_options,
+        "pagination": pagination,
+        "form": form if form is not None else ProductForm(),
+        "stock_form": stock_form if stock_form is not None else StockAdjustmentForm(),
+        "open_modal": open_modal,
+        "product_form_action": product_form_action or reverse("inventory:product_create"),
+        "stock_form_action": stock_form_action,
+        "stock_selected_product": stock_selected_product,
+        "product_create_url": reverse("inventory:product_create"),
     }
-    return render(request, "inventory/index.html", context)
+    return context
+
+
+def index(request):
+    return render(request, "inventory/index.html", _page_context(request))
+
+
+def product_create(request):
+    product_form_action = reverse("inventory:product_create")
+    if request.method != "POST":
+        return redirect("inventory:index")
+
+    form = ProductForm(request.POST)
+    if not form.is_valid():
+        context = _page_context(
+            request,
+            form=form,
+            open_modal="product-modal",
+            product_form_action=product_form_action,
+        )
+        return render(request, "inventory/index.html", context)
+
+    with transaction.atomic():
+        product = form.save()
+        if product.stock_quantity > 0:
+            StockMovement.objects.create(
+                product=product,
+                adjustment_type=StockMovement.AdjustmentType.IN,
+                quantity=product.stock_quantity,
+                stock_before=0,
+                stock_after=product.stock_quantity,
+                reason="Opening stock",
+                created_by=request.user if request.user.is_authenticated else None,
+            )
+    messages.success(request, f"Product “{product.name}” added.")
+    return redirect("inventory:index")
+
+
+@require_POST
+def product_edit(request, pk):
+    product = get_object_or_404(Product, pk=pk, is_active=True)
+    product_form_action = reverse("inventory:product_edit", args=[product.pk])
+    # Remember stock before the form touches the instance (stock is not editable here).
+    original_stock = product.stock_quantity
+    form = ProductForm(request.POST, instance=product)
+    if not form.is_valid():
+        context = _page_context(
+            request,
+            form=form,
+            open_modal="product-modal",
+            product_form_action=product_form_action,
+        )
+        return render(request, "inventory/index.html", context)
+
+    # Stock changes always go through the stock adjustment flow.
+    updated = form.save(commit=False)
+    updated.stock_quantity = original_stock
+    updated.save()
+    messages.success(request, f"Product “{updated.name}” updated.")
+    return redirect("inventory:index")
+
+
+@require_POST
+def product_delete(request, pk):
+    product = get_object_or_404(Product, pk=pk, is_active=True)
+    product.is_active = False
+    product.save(update_fields=["is_active", "updated_at"])
+    messages.success(request, f"Product “{product.name}” archived.")
+    return redirect("inventory:index")
+
+
+@require_POST
+def stock_adjust(request, pk):
+    product = get_object_or_404(Product, pk=pk)
+    stock_form_action = reverse("inventory:stock_adjust", args=[product.pk])
+    form = StockAdjustmentForm(request.POST)
+    if not form.is_valid():
+        context = _page_context(
+            request,
+            stock_form=form,
+            open_modal="stock-modal",
+            stock_form_action=stock_form_action,
+            stock_selected_product=product.pk,
+        )
+        return render(request, "inventory/index.html", context)
+
+    try:
+        _, before, after = adjust_stock(
+            product_id=product.pk,
+            adjustment_type=form.cleaned_data["adjustment_type"],
+            quantity=form.cleaned_data["quantity"],
+            reason=form.cleaned_data["reason"],
+            user=request.user,
+        )
+    except (StockAdjustmentError, Product.DoesNotExist) as error:
+        form.add_error(None, str(error))
+        context = _page_context(
+            request,
+            stock_form=form,
+            open_modal="stock-modal",
+            stock_form_action=stock_form_action,
+            stock_selected_product=product.pk,
+        )
+        return render(request, "inventory/index.html", context)
+
+    sign = "+" if form.cleaned_data["adjustment_type"] == "in" else "−"
+    messages.success(
+        request,
+        f"Stock adjusted for {product.name}: {sign}{form.cleaned_data['quantity']} (now {after}).",
+    )
+    return redirect("inventory:index")

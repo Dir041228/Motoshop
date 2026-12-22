@@ -1,47 +1,100 @@
-"""Shop Settings views.
+"""Shop Settings views: view/save shop profile and back up the SQLite file."""
 
-The shop profile below is SAMPLE DISPLAY DATA. The backend will replace it
-with a ShopSettings model (singleton row) and handle saving the form and
-database backups (see docs/BACKEND_INTEGRATION.md -> "Shop settings").
-"""
+import sqlite3
 
-from django.shortcuts import render
+from django.conf import settings as django_settings
+from django.contrib import messages
+from django.db import connection
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-# ---------------------------------------------------------------------------
-# SAMPLE DATA — remove when backend integration lands
-# ---------------------------------------------------------------------------
-SAMPLE_SHOP = {
-    "name": "MotoShop Motorcycle Supply",
-    "phone": "(555) 014-2280",
-    "email": "hello@motoshop.local",
-    "address": "142 Rider's Avenue, Unit 4\nSpringfield",
-    "currency": "$",
-    "receipt_footer": "Thank you for your purchase. Ride safe!",
-    "low_stock_threshold": 5,
-    "page_size": "10",
-}
+from apps.core.version import APP_VERSION
 
-PAGE_SIZE_OPTIONS = [
-    {"value": "10", "label": "10 rows per page"},
-    {"value": "25", "label": "25 rows per page"},
-    {"value": "50", "label": "50 rows per page"},
-]
+from .forms import ShopSettingsForm
+from .models import ShopSettings
 
-SAMPLE_STORAGE = {
-    "database_path": "database/db.sqlite3",
-    "mode": "SQLite · single computer",
-    "last_backup": "No backup taken yet",
-    "app_version": "0.1.0",
-}
+BACKUP_DIR = django_settings.BASE_DIR / "database" / "backups"
+
+
+def _shop_dict(row):
+    return {
+        "name": row.name,
+        "phone": row.phone,
+        "email": row.email,
+        "address": row.address,
+        "currency": row.currency,
+        "receipt_footer": row.receipt_footer,
+        "low_stock_threshold": row.low_stock_threshold,
+        "page_size": str(row.page_size),
+    }
+
+
+def _storage(row):
+    last_backup = "Never"
+    if row.last_backup_at:
+        last_backup = timezone.localtime(row.last_backup_at).strftime("%b %d, %Y · %I:%M %p").replace(" 0", " ")
+    return {
+        "database_path": "database/db.sqlite3",
+        "mode": "SQLite · single computer",
+        "last_backup": last_backup,
+        "app_version": APP_VERSION,
+    }
+
+
+def _context(row, form=None):
+    return {
+        "page_title": "Settings",
+        "page_subtitle": "Shop profile, inventory preferences and local data.",
+        "shop": _shop_dict(row),
+        "form": form if form is not None else ShopSettingsForm(instance=row),
+        "page_size_options": [
+            {"value": "10", "label": "10 rows per page"},
+            {"value": "25", "label": "25 rows per page"},
+            {"value": "50", "label": "50 rows per page"},
+        ],
+        "storage": _storage(row),
+    }
 
 
 def index(request):
-    """Settings page (placeholder content only)."""
-    context = {
-        "page_title": "Settings",
-        "page_subtitle": "Shop profile, inventory preferences and local data.",
-        "shop": SAMPLE_SHOP,
-        "page_size_options": PAGE_SIZE_OPTIONS,
-        "storage": SAMPLE_STORAGE,
-    }
-    return render(request, "shop_settings/index.html", context)
+    row = ShopSettings.load()
+    return render(request, "shop_settings/index.html", _context(row))
+
+
+@require_POST
+def save(request):
+    row = ShopSettings.load()
+    form = ShopSettingsForm(request.POST, instance=row)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Settings saved.")
+        return redirect("settings:index")
+    messages.error(request, "Please fix the errors below.")
+    return render(request, "shop_settings/index.html", _context(row, form=form))
+
+
+@require_POST
+def backup(request):
+    row = ShopSettings.load()
+    try:
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")
+        target = BACKUP_DIR / f"motoshop-{stamp}.sqlite3"
+        connection.ensure_connection()
+        source = connection.connection
+        destination = sqlite3.connect(str(target))
+        try:
+            source.backup(destination)
+            destination.commit()
+        finally:
+            destination.close()
+        row.last_backup_at = timezone.now()
+        row.save(update_fields=["last_backup_at", "updated_at"])
+        messages.success(
+            request, f"Database backed up to database/backups/{target.name}."
+        )
+    except Exception:
+        messages.error(request, "The database backup could not be created.")
+    return redirect(reverse("settings:index"))

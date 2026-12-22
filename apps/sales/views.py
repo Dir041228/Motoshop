@@ -1,210 +1,211 @@
-"""Sales History views.
+"""Sales History views: filtered list, receipt pages and CSV export."""
 
-Stats, transactions and the receipt preview are SAMPLE DISPLAY DATA. The
-backend will replace them with transaction queries and a receipt detail
-lookup (see docs/BACKEND_INTEGRATION.md -> "Transaction history").
-"""
+import csv
+from datetime import datetime, time, timedelta
+from decimal import Decimal
 
-from django.shortcuts import render
+from django.db.models import Q, Sum
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils import timezone
 
-# ---------------------------------------------------------------------------
-# SAMPLE DATA — remove when backend integration lands
-# ---------------------------------------------------------------------------
-SAMPLE_STATS = [
-    {
-        "label": "Today's Revenue",
-        "value": "$1,284.50",
-        "icon": "wallet",
-        "tone": "brand",
-        "trend": "+12.4%",
-        "trend_direction": "up",
-        "hint": "Compared with yesterday",
-    },
-    {
-        "label": "Today's Transactions",
-        "value": "86",
-        "icon": "receipt-text",
-        "tone": "sky",
-        "trend": "+8.2%",
-        "trend_direction": "up",
-        "hint": "Completed and pending sales",
-    },
-    {
-        "label": "Average Sale",
-        "value": "$14.94",
-        "icon": "bar-chart-3",
-        "tone": "emerald",
-        "trend": "+3.1%",
-        "trend_direction": "up",
-        "hint": "Revenue divided by transactions",
-    },
-    {
-        "label": "Refunded",
-        "value": "$74.00",
-        "icon": "refresh-cw",
-        "tone": "amber",
-        "trend": "2 refunds",
-        "trend_direction": "neutral",
-        "hint": "Returned to customers today",
-    },
-]
+from apps.core.formatting import format_money, quantize_money
+from apps.core.pagination import build_pagination, paginate
+from apps.shop_settings.models import ShopSettings
 
-SAMPLE_TRANSACTIONS = [
-    {
-        "receipt": "TX-2026-0086",
-        "datetime": "Today, 10:42 AM",
-        "customer": "Walk-in Customer",
-        "items": "5 items",
-        "payment": "Cash",
-        "payment_icon": "banknote",
-        "amount": "$83.48",
-        "status_label": "Paid",
-        "status_variant": "success",
-    },
-    {
-        "receipt": "TX-2026-0085",
-        "datetime": "Today, 10:18 AM",
-        "customer": "Marco Reyes",
-        "items": "1 item",
-        "payment": "Cash",
-        "payment_icon": "banknote",
-        "amount": "$14.25",
-        "status_label": "Paid",
-        "status_variant": "success",
-    },
-    {
-        "receipt": "TX-2026-0084",
-        "datetime": "Today, 9:56 AM",
-        "customer": "Walk-in Customer",
-        "items": "5 items",
-        "payment": "Card",
-        "payment_icon": "credit-card",
-        "amount": "$132.00",
-        "status_label": "Paid",
-        "status_variant": "success",
-    },
-    {
-        "receipt": "TX-2026-0083",
-        "datetime": "Today, 9:31 AM",
-        "customer": "Ana Dela Cruz",
-        "items": "2 items",
-        "payment": "Mobile Transfer",
-        "payment_icon": "wallet",
-        "amount": "$48.00",
-        "status_label": "Pending",
-        "status_variant": "warning",
-    },
-    {
-        "receipt": "TX-2026-0082",
-        "datetime": "Today, 9:05 AM",
-        "customer": "Walk-in Customer",
-        "items": "1 item",
-        "payment": "Cash",
-        "payment_icon": "banknote",
-        "amount": "$9.75",
-        "status_label": "Refunded",
-        "status_variant": "neutral",
-    },
-    {
-        "receipt": "TX-2026-0081",
-        "datetime": "Today, 8:47 AM",
-        "customer": "Jose Santos",
-        "items": "4 items",
-        "payment": "Cash",
-        "payment_icon": "banknote",
-        "amount": "$67.50",
-        "status_label": "Paid",
-        "status_variant": "success",
-    },
-    {
-        "receipt": "TX-2026-0080",
-        "datetime": "Today, 8:30 AM",
-        "customer": "Walk-in Customer",
-        "items": "2 items",
-        "payment": "Card",
-        "payment_icon": "credit-card",
-        "amount": "$37.00",
-        "status_label": "Paid",
-        "status_variant": "success",
-    },
-    {
-        "receipt": "TX-2026-0079",
-        "datetime": "Today, 8:12 AM",
-        "customer": "Liza Cruz",
-        "items": "3 items",
-        "payment": "Cash",
-        "payment_icon": "banknote",
-        "amount": "$55.25",
-        "status_label": "Paid",
-        "status_variant": "success",
-    },
-]
+from .models import Transaction
+from .receipts import (
+    PERIOD_FILTER_OPTIONS,
+    STATUS_FILTER_OPTIONS,
+    build_receipt_context,
+    customer_display,
+    format_datetime,
+    payment_display,
+    status_display,
+)
 
-PERIOD_FILTER_OPTIONS = [
-    {"value": "today", "label": "Today"},
-    {"value": "7d", "label": "Last 7 days"},
-    {"value": "30d", "label": "Last 30 days"},
-    {"value": "all", "label": "All time"},
-]
 
-STATUS_FILTER_OPTIONS = [
-    {"value": "", "label": "All statuses"},
-    {"value": "paid", "label": "Paid"},
-    {"value": "pending", "label": "Pending"},
-    {"value": "refunded", "label": "Refunded"},
-]
+def _day_start(day):
+    return timezone.make_aware(datetime.combine(day, time.min))
 
-SAMPLE_PAGINATION = {
-    "summary": "Showing 1–8 of 86 transactions",
-    "current": 1,
-    "pages": [1, 2, 3, "ellipsis", 11],
-    "previous_url": "",
-    "next_url": "?page=2",
-}
 
-# Receipt preview modal (sample detail for TX-2026-0086).
-SAMPLE_RECEIPT = {
-    "number": "TX-2026-0086",
-    "datetime": "Today, 10:42 AM",
-    "cashier": "Shop Staff",
-    "customer": "Walk-in Customer",
-    "shop_name": "MotoShop Motorcycle Supply",
-    "shop_address": "142 Rider's Avenue, Unit 4",
-    "shop_phone": "(555) 014-2280",
-    "items": [
-        {"name": "Brake Pad Set – Front", "qty": 1, "unit_price": "$24.50", "line_total": "$24.50"},
-        {"name": "Oil Filter – Universal", "qty": 1, "unit_price": "$8.50", "line_total": "$8.50"},
-        {"name": "Engine Oil 10W-40 (1L)", "qty": 2, "unit_price": "$12.75", "line_total": "$25.50"},
-        {"name": "Riding Gloves – Textile", "qty": 1, "unit_price": "$21.00", "line_total": "$21.00"},
-    ],
-    "subtotal": "$79.50",
-    "discount": "$0.00",
-    "tax": "$3.98",
-    "total": "$83.48",
-    "payment_method": "Cash",
-    "amount_tendered": "$100.00",
-    "change": "$16.52",
-    "footer": "Thank you for your purchase. Ride safe!",
-}
+def _parse_filters(request):
+    q = (request.GET.get("q") or "").strip()
+    period = (request.GET.get("period") or "today").strip()
+    if period not in {option["value"] for option in PERIOD_FILTER_OPTIONS}:
+        period = "today"
+    status = (request.GET.get("status") or "").strip()
+    if status not in {"paid", "pending", "refunded"}:
+        status = ""
+    return q, period, status
+
+
+def _filtered_transactions(q, period, status):
+    queryset = Transaction.objects.prefetch_related("items").select_related("cashier")
+    today = timezone.localdate()
+    if period == "today":
+        queryset = queryset.filter(created_at__gte=_day_start(today))
+    elif period == "7d":
+        queryset = queryset.filter(created_at__gte=_day_start(today - timedelta(days=6)))
+    elif period == "30d":
+        queryset = queryset.filter(created_at__gte=_day_start(today - timedelta(days=29)))
+    if status:
+        queryset = queryset.filter(status=status)
+    if q:
+        queryset = queryset.filter(
+            Q(receipt_number__icontains=q) | Q(customer_name__icontains=q)
+        )
+    return queryset.order_by("-created_at", "-id")
+
+
+def _today_stats(currency):
+    today = timezone.localdate()
+    start = _day_start(today)
+    end = _day_start(today + timedelta(days=1))
+    todays = Transaction.objects.filter(created_at__gte=start, created_at__lt=end)
+    paid_total = (
+        todays.filter(status=Transaction.Status.PAID).aggregate(total=Sum("total"))[
+            "total"
+        ]
+        or Decimal("0.00")
+    )
+    transaction_count = todays.count()
+    average = (
+        quantize_money(paid_total / transaction_count)
+        if transaction_count
+        else Decimal("0.00")
+    )
+    refunded = todays.filter(status=Transaction.Status.REFUNDED)
+    refunded_total = refunded.aggregate(total=Sum("total"))["total"] or Decimal("0.00")
+    refunded_count = refunded.count()
+
+    return [
+        {
+            "label": "Today's Revenue",
+            "value": format_money(paid_total, currency),
+            "icon": "wallet",
+            "tone": "brand",
+            "hint": "Paid sales made today",
+        },
+        {
+            "label": "Today's Transactions",
+            "value": str(transaction_count),
+            "icon": "receipt-text",
+            "tone": "sky",
+            "hint": "Completed and pending sales",
+        },
+        {
+            "label": "Average Sale",
+            "value": format_money(average, currency),
+            "icon": "bar-chart-3",
+            "tone": "emerald",
+            "hint": "Revenue divided by transactions",
+        },
+        {
+            "label": "Refunded",
+            "value": format_money(refunded_total, currency),
+            "icon": "refresh-cw",
+            "tone": "amber",
+            "trend": f"{refunded_count} refund{'s' if refunded_count != 1 else ''}"
+            if refunded_count
+            else "",
+            "trend_direction": "neutral",
+            "hint": "Returned to customers today",
+        },
+    ]
+
+
+def _transaction_row(transaction, settings_row):
+    currency = settings_row.currency
+    payment_label, payment_icon = payment_display(transaction)
+    status_label, status_variant = status_display(transaction)
+    quantity = sum(item.quantity for item in transaction.items.all())
+    return {
+        "id": transaction.pk,
+        "modal_id": f"receipt-modal-{transaction.pk}",
+        "receipt_url": reverse("sales:receipt", args=[transaction.pk]),
+        "receipt": transaction.receipt_number,
+        "datetime": format_datetime(transaction.created_at),
+        "customer": customer_display(transaction),
+        "items": f"{quantity} item" if quantity == 1 else f"{quantity} items",
+        "payment": payment_label,
+        "payment_icon": payment_icon,
+        "amount": format_money(transaction.total, currency),
+        "status_label": status_label,
+        "status_variant": status_variant,
+        "receipt_context": build_receipt_context(transaction, settings_row),
+    }
 
 
 def index(request):
-    """Sales history listing page (placeholder content only)."""
-    filters = {
-        "q": request.GET.get("q", ""),
-        "period": request.GET.get("period", "today"),
-        "status": request.GET.get("status", ""),
-    }
+    settings_row = ShopSettings.load()
+    currency = settings_row.currency
+    q, period, status = _parse_filters(request)
+
+    queryset = _filtered_transactions(q, period, status)
+    page_obj = paginate(queryset, request.GET.get("page"), settings_row.page_size)
+    pagination = build_pagination(page_obj, request.GET, "transactions")
+    transactions = [
+        _transaction_row(tx, settings_row) for tx in page_obj.object_list
+    ]
 
     context = {
         "page_title": "Sales History",
         "page_subtitle": "Review completed transactions, payments and receipts.",
-        "stats": SAMPLE_STATS,
-        "transactions": SAMPLE_TRANSACTIONS,
-        "filters": filters,
+        "stats": _today_stats(currency),
+        "transactions": transactions,
+        "filters": {"q": q, "period": period, "status": status},
         "period_options": PERIOD_FILTER_OPTIONS,
         "status_options": STATUS_FILTER_OPTIONS,
-        "pagination": SAMPLE_PAGINATION,
-        "receipt": SAMPLE_RECEIPT,
+        "pagination": pagination,
+        "export_query": f"q={q}&period={period}&status={status}",
     }
     return render(request, "sales/index.html", context)
+
+
+def receipt(request, pk):
+    settings_row = ShopSettings.load()
+    transaction = get_object_or_404(
+        Transaction.objects.prefetch_related("items").select_related("cashier"), pk=pk
+    )
+    context = {
+        "page_title": f"Receipt {transaction.receipt_number}",
+        "page_subtitle": "Receipt preview and print.",
+        "transaction": transaction,
+        "receipt": build_receipt_context(transaction, settings_row),
+    }
+    return render(request, "sales/receipt.html", context)
+
+
+def export(request):
+    settings_row = ShopSettings.load()
+    currency = settings_row.currency
+    q, period, status = _parse_filters(request)
+    queryset = _filtered_transactions(q, period, status)
+
+    today = timezone.localdate()
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = (
+        f'attachment; filename="sales-{today.isoformat()}.csv"'
+    )
+    writer = csv.writer(response)
+    writer.writerow(
+        ["Receipt", "Date & Time", "Customer", "Items", "Payment", "Amount", "Status"]
+    )
+    for transaction in queryset:
+        payment_label, _ = payment_display(transaction)
+        status_label, _ = status_display(transaction)
+        quantity = sum(item.quantity for item in transaction.items.all())
+        writer.writerow(
+            [
+                transaction.receipt_number,
+                timezone.localtime(transaction.created_at).isoformat(timespec="seconds"),
+                customer_display(transaction),
+                quantity,
+                payment_label,
+                format_money(transaction.total, currency),
+                status_label,
+            ]
+        )
+    return response

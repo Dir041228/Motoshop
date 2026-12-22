@@ -6,6 +6,8 @@ app_name = "inventory"
 
 urlpatterns = [
     path("", views.index, name="index"),
-    # Planned routes (create / edit / delete / stock adjustment) are listed in
-    # docs/BACKEND_INTEGRATION.md and should be added here by the backend dev.
+    path("products/create/", views.product_create, name="product_create"),
+    path("products/<int:pk>/edit/", views.product_edit, name="product_edit"),
+    path("products/<int:pk>/delete/", views.product_delete, name="product_delete"),
+    path("products/<int:pk>/stock/", views.stock_adjust, name="stock_adjust"),
 ]

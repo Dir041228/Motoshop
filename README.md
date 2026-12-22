@@ -3,11 +3,11 @@
 Single-computer, fully offline inventory and cashier system for a motorcycle parts shop.
 Built with **Django + SQLite + Django Templates + Tailwind CSS + vanilla JavaScript**.
 
-> **Status: frontend scaffold (v0.1.0) — preview only.**
-> All six pages are designed and interactive, but every number, table row and form on
-> them is **sample display data**. There are no shop models, no migrations for business
-> data, no cart logic, no stock deduction, no payment handling and no sales calculations
-> yet. Those are the backend partner's work — see [`docs/BACKEND_INTEGRATION.md`](docs/BACKEND_INTEGRATION.md).
+> **Status: working local application (v1.0.0).**
+> Inventory, stock adjustments, Cashier / POS, Sales History, receipts, Reports,
+> Dashboard and Shop Settings all use the local SQLite database. Sales are saved in one
+> atomic step, stock is checked before deduction, and old receipts keep their prices.
+> See §9 for the desktop launcher.
 
 ---
 
@@ -21,9 +21,9 @@ Built with **Django + SQLite + Django Templates + Tailwind CSS + vanilla JavaScr
 | Local Tailwind CSS build (v4, CSS-first theme) | Done, compiled to `static/css/output.css` |
 | Vanilla JS: off-canvas sidebar, accessible modals, toasts, preview form hooks, POS category chips | Done |
 | Icon set: 62 official Lucide SVG files in `static/icons/`, inlined by `{% icon %}` (no icon font, no sprite request) | Done |
-| Smoke tests (`manage.py test`) | 5 tests, passing |
-| Models, business logic, real DB queries, checkout, stock movements, exports, printing | **Not started (by design)** |
-| One-click desktop launcher | **Not started (by design)** — see §9 |
+| Automated tests (`manage.py test`) | 129 tests, passing |
+| Models, business logic, real DB queries, checkout, stock movements, exports, printing | Done |
+| One-click desktop launcher | `launch_motoshop.bat` — see §9 |
 
 Everything is served from the local machine: **no CDN, no external fonts, no external
 APIs, no JS framework, no Node server, no REST API, no build step at runtime.**
@@ -210,18 +210,17 @@ Motoshop/
 
 ---
 
-## 9. Future desktop launcher (not implemented yet)
+## 9. Desktop launcher
 
-The project is laid out so a small launcher can later be added **without restructuring**:
+Double-click `launch_motoshop.bat` (or make a desktop shortcut to it). It:
 
-1. It would start `manage.py runserver 127.0.0.1:<port> --noreload` (or waitress) using the
-   bundled Python environment.
-2. Wait until the port responds, then open the system browser at `http://127.0.0.1:<port>/`.
-3. Optionally stop the server when the launcher window closes.
+1. Runs `manage.py migrate --noinput` so the local database is up to date.
+2. Starts `manage.py runserver 127.0.0.1:<port> --noreload` using `venv` Python when found.
+3. Waits until the port answers, then opens the system browser at `http://127.0.0.1:8000/`.
 
-Preparation already in place: single settings module, SQLite file in `database/`, compiled
-static assets in `static/`, no Node.js at runtime, `STATIC_ROOT` defined for
-`collectstatic`, env-overridable secret/debug/hosts/timezone. Nothing is packaged yet.
+Keep the launcher window open while the shop is in use. Press `Ctrl+C` to stop the server.
+The default timezone is `Asia/Manila` (override with `DJANGO_TIME_ZONE`). No internet
+connection is needed.
 
 ---
 
@@ -232,9 +231,10 @@ static assets in `static/`, no Node.js at runtime, `STATIC_ROOT` defined for
 .\venv\Scripts\python.exe manage.py test
 ```
 
-`apps/core/tests.py` currently holds 5 smoke tests: each module's URL renders inside
-`base.html` with sidebar/topbar, all sidebar links exist, filter query strings are
-accepted, compiled assets exist on disk, and pages reference local assets only.
+The suite covers routing, assets and icons, product validation and CRUD, stock
+adjustments, low-stock boundaries, cart behaviour, checkout success and rejection,
+database rollback, price history, sales history filters/receipts/CSV export, reports,
+dashboard figures, settings save and database backup, and the launcher helpers.
 
 ---
 

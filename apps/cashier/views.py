@@ -1,149 +1,184 @@
-"""Cashier / POS views.
+"""Cashier / POS views: product search, session cart and checkout."""
 
-Product cards and the cart are SAMPLE DISPLAY DATA. No cart logic, totals
-calculation, stock deduction or payment handling happens here yet. The
-backend will own cart state (session), price/total calculation and checkout
-(see docs/BACKEND_INTEGRATION.md -> "Cart management" and "Checkout").
-"""
-
+from django.contrib import messages
+from django.http import HttpResponseRedirect
 from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
-# ---------------------------------------------------------------------------
-# SAMPLE DATA — remove when backend integration lands
-# ---------------------------------------------------------------------------
-CATEGORIES = [
-    {"key": "all", "label": "All products"},
-    {"key": "parts", "label": "Parts"},
-    {"key": "accessories", "label": "Accessories"},
-    {"key": "oils", "label": "Engine Oils"},
-]
+from apps.core.formatting import format_money
+from apps.inventory.models import Category, Product
+from apps.inventory.services import category_key, product_display_icon
+from apps.sales.models import Transaction
+from apps.sales.services import CheckoutError, checkout
+from apps.shop_settings.models import ShopSettings
 
-SAMPLE_PRODUCTS = [
-    {
-        "name": "Brake Pad Set – Front",
-        "sku": "BRK-1001",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "wrench",
-        "price": "$24.50",
-        "stock_text": "3 in stock",
-        "stock_state": "low",
-        "available": True,
-    },
-    {
-        "name": "Oil Filter – Universal",
-        "sku": "FLT-3002",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "settings",
-        "price": "$8.50",
-        "stock_text": "Out of stock",
-        "stock_state": "out",
-        "available": False,
-    },
-    {
-        "name": "Engine Oil 10W-40 (1L)",
-        "sku": "OIL-2004",
-        "category": "Engine Oils",
-        "category_key": "oils",
-        "icon": "droplet",
-        "price": "$12.75",
-        "stock_text": "24 in stock",
-        "stock_state": "ok",
-        "available": True,
-    },
-    {
-        "name": "Full-Face Helmet – Matte Black",
-        "sku": "ACC-1105",
-        "category": "Accessories",
-        "category_key": "accessories",
-        "icon": "tag",
-        "price": "$79.00",
-        "stock_text": "14 in stock",
-        "stock_state": "ok",
-        "available": True,
-    },
-    {
-        "name": "Drive Chain 428H-120L",
-        "sku": "CHN-4007",
-        "category": "Parts",
-        "category_key": "parts",
-        "icon": "layers",
-        "price": "$18.25",
-        "stock_text": "22 in stock",
-        "stock_state": "ok",
-        "available": True,
-    },
-    {
-        "name": "Riding Gloves – Textile",
-        "sku": "ACC-1120",
-        "category": "Accessories",
-        "category_key": "accessories",
-        "icon": "tag",
-        "price": "$21.00",
-        "stock_text": "18 in stock",
-        "stock_state": "ok",
-        "available": True,
-    },
-]
-
-SAMPLE_CART = {
-    "items": [
-        {
-            "name": "Engine Oil 10W-40 (1L)",
-            "sku": "OIL-2004",
-            "category": "Engine Oils",
-            "category_key": "oils",
-            "icon": "droplet",
-            "unit_price": "$12.75",
-            "quantity": 4,
-            "line_total": "$51.00",
-        },
-        {
-            "name": "Brake Pad Set – Front",
-            "sku": "BRK-1001",
-            "category": "Parts",
-            "category_key": "parts",
-            "icon": "wrench",
-            "unit_price": "$24.50",
-            "quantity": 1,
-            "line_total": "$24.50",
-        },
-        {
-            "name": "Full-Face Helmet – Matte Black",
-            "sku": "ACC-1105",
-            "category": "Accessories",
-            "category_key": "accessories",
-            "icon": "tag",
-            "unit_price": "$79.00",
-            "quantity": 1,
-            "line_total": "$79.00",
-        },
-    ],
-    "item_count": 6,
-    "subtotal": "$154.50",
-    "discount": "-$5.00",
-    "tax": "$7.48",
-    "total": "$156.98",
-}
+from . import services
 
 PAYMENT_METHOD_OPTIONS = [
-    {"value": "cash", "label": "Cash"},
-    {"value": "card", "label": "Card"},
-    {"value": "transfer", "label": "Mobile / Bank Transfer"},
+    {"value": Transaction.PaymentMethod.CASH, "label": "Cash"},
+    {"value": Transaction.PaymentMethod.CARD, "label": "Card"},
+    {"value": Transaction.PaymentMethod.TRANSFER, "label": "Mobile / Bank Transfer"},
 ]
+
+
+def _redirect_to_pos():
+    return HttpResponseRedirect(reverse("cashier:index"))
+
+
+def _parse_int(value, default=None):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _product_cards(products, currency):
+    cards = []
+    for product in products:
+        if product.stock_quantity <= 0:
+            stock_state = "out"
+            stock_text = "Out of stock"
+        elif product.is_low_stock:
+            stock_state = "low"
+            stock_text = f"{product.stock_quantity} in stock"
+        else:
+            stock_state = "ok"
+            stock_text = f"{product.stock_quantity} in stock"
+        cards.append(
+            {
+                "id": product.pk,
+                "name": product.name,
+                "sku": product.sku,
+                "category": product.category.name,
+                "category_key": category_key(product.category),
+                "icon": product_display_icon(product),
+                "price": format_money(product.price, currency),
+                "stock_text": stock_text,
+                "stock_state": stock_state,
+                "available": stock_state != "out",
+            }
+        )
+    return cards
 
 
 def index(request):
-    """Cashier / POS page (placeholder content only)."""
+    settings_row = ShopSettings.load()
+    currency = settings_row.currency
+
+    q = (request.GET.get("q") or "").strip()
+    category = (request.GET.get("category") or "").strip()
+    if category == "all":
+        category = ""
+
+    active_categories = list(Category.objects.filter(is_active=True).order_by("name"))
+    products = Product.objects.filter(is_active=True).select_related("category")
+    if q:
+        from django.db.models import Q
+
+        products = products.filter(Q(name__icontains=q) | Q(sku__icontains=q))
+    if category:
+        products = products.filter(category__slug=category)
+    products = products.order_by("name", "id")
+
+    categories = [{"key": "all", "label": "All products"}] + [
+        {"key": c.slug, "label": c.name} for c in active_categories
+    ]
+
     context = {
         "page_title": "Cashier / POS",
         "page_subtitle": "Select products, build the cart and complete the sale.",
-        # Search form state (GET ?q=...). Backend will run the real search.
-        "search_query": request.GET.get("q", ""),
-        "categories": CATEGORIES,
-        "products": SAMPLE_PRODUCTS,
-        "cart": SAMPLE_CART,
+        "search_query": q,
+        "active_category": category,
+        "categories": categories,
+        "products": _product_cards(products, currency),
+        "cart": services.build_cart_context(request, settings_row),
+        "customer_name": services.get_customer_name(request),
         "payment_method_options": PAYMENT_METHOD_OPTIONS,
+        "currency": currency,
     }
     return render(request, "cashier/index.html", context)
+
+
+@require_POST
+def cart_add(request):
+    product_id = _parse_int(request.POST.get("product_id"))
+    quantity = _parse_int(request.POST.get("quantity"), 1)
+    if product_id is None:
+        messages.error(request, "Choose a product to add.")
+        return _redirect_to_pos()
+    error = services.add_to_cart(request, product_id, quantity or 0)
+    if error:
+        messages.error(request, error)
+    else:
+        messages.success(request, "Item added to the cart.")
+    return _redirect_to_pos()
+
+
+@require_POST
+def cart_update(request):
+    product_id = _parse_int(request.POST.get("product_id"))
+    quantity = _parse_int(request.POST.get("quantity"))
+    if product_id is None or quantity is None:
+        messages.error(request, "Invalid quantity.")
+        return _redirect_to_pos()
+    error = services.update_cart_item(request, product_id, quantity)
+    if error:
+        messages.error(request, error)
+    return _redirect_to_pos()
+
+
+@require_POST
+def cart_remove(request):
+    product_id = _parse_int(request.POST.get("product_id"))
+    if product_id is not None:
+        services.remove_cart_item(request, product_id)
+        messages.info(request, "Item removed from the cart.")
+    return _redirect_to_pos()
+
+
+@require_POST
+def cart_clear(request):
+    services.clear_cart(request)
+    messages.info(request, "Cart cleared. No stock was changed.")
+    return _redirect_to_pos()
+
+
+@require_POST
+def checkout_view(request):
+    """Complete the sale from the server-side cart."""
+    settings_row = ShopSettings.load()
+    customer_name = (request.POST.get("customer_name") or "").strip()[:100]
+    payment_method = request.POST.get("payment_method") or Transaction.PaymentMethod.CASH
+    raw_tendered = (request.POST.get("amount_tendered") or "").strip()
+    amount_tendered = raw_tendered if raw_tendered != "" else None
+
+    services.save_customer_name(request, customer_name)
+    cart_items = services.get_cart_items(request)
+    if not cart_items:
+        messages.error(request, "Your cart is empty.")
+        return _redirect_to_pos()
+
+    cashier = request.user if request.user.is_authenticated else None
+    try:
+        sale = checkout(
+            items=cart_items,
+            amount_tendered=amount_tendered,
+            payment_method=payment_method,
+            customer_name=customer_name,
+            cashier=cashier,
+        )
+    except CheckoutError as error:
+        messages.error(request, str(error))
+        return _redirect_to_pos()
+    except Exception:
+        messages.error(request, "The sale could not be completed. Nothing was saved.")
+        return _redirect_to_pos()
+
+    services.clear_cart(request)
+    change_text = format_money(sale.change, settings_row.currency)
+    messages.success(
+        request,
+        f"Sale {sale.receipt_number} completed. Change: {change_text}.",
+    )
+    return HttpResponseRedirect(reverse("sales:receipt", args=[sale.pk]))

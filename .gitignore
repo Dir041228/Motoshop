@@ -15,6 +15,7 @@ database/*.sqlite3
 database/*.sqlite3-journal
 database/*.sqlite3-wal
 database/*.sqlite3-
+database/backups/
 db.sqlite3
 
 # Django collected static files (created by `collectstatic` for packaging)
@@ -29,3 +30,4 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+.freebuff/

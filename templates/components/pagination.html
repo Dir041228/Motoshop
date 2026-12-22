@@ -15,7 +15,7 @@
       {% elif page == current %}
         <span aria-current="page" class="inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-ink-900 px-2 text-xs font-bold text-white">{{ page }}</span>
       {% else %}
-        <a href="?page={{ page }}" class="inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">{{ page }}</a>
+        <a href="?{% if page_query %}{{ page_query }}&{% endif %}page={{ page }}" class="inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">{{ page }}</a>
       {% endif %}
     {% endfor %}
 

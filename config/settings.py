@@ -85,6 +85,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.core.context_processors.app_info",
             ],
         },
     },
@@ -120,9 +121,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # ---------------------------------------------------------------------------
 LANGUAGE_CODE = "en-us"
 
-# Override with e.g. DJANGO_TIME_ZONE=Asia/Manila so "today's sales" matches
-# the shop's local clock when the backend starts using timezone-aware dates.
-TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "UTC")
+# Default to the shop's local clock (Philippines) so "today's sales" and the
+# 7-day chart use local day boundaries. Override with DJANGO_TIME_ZONE.
+TIME_ZONE = os.environ.get("DJANGO_TIME_ZONE", "Asia/Manila")
 
 USE_I18N = True
 USE_TZ = True

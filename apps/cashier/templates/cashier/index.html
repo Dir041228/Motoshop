@@ -6,30 +6,22 @@
 {% block content %}
 <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
 
-  {% comment %}
-     LEFT — product selection
-     {% endcomment %}
+  {# LEFT — product selection #}
   <section class="space-y-5" aria-labelledby="pos-products-title">
 
-    {# Search + category chips #}
+    {# Search + category filters #}
     <div class="card">
       <div class="card-header">
         <div>
-          <div class="flex items-center gap-2.5">
-            <h2 id="pos-products-title" class="card-title">Product Selection</h2>
-            {% include "components/status_badge.html" with label="Sample data" variant="neutral" size="sm" only %}
-          </div>
+          <h2 id="pos-products-title" class="card-title">Product Selection</h2>
           <p class="card-subtitle">Choose products to add to the current sale</p>
-        </div>
-        <div class="hidden items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500 sm:flex">
-          {% icon "scan-line" "h-4 w-4 text-slate-400" %}
-          <span>Barcode scanner support: coming soon</span>
         </div>
       </div>
 
       <div class="space-y-4 px-6 py-5">
-        {# GET search form — backend reads ?q= (and can add category to the query string) #}
+        {# GET search form — server filters by name or SKU #}
         <form method="get" action="{% url 'cashier:index' %}" role="search" class="flex items-center gap-2.5">
+          <input type="hidden" name="category" value="{{ active_category }}">
           <div class="relative min-w-0 flex-1">
             <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
               {% icon "search" "h-[18px] w-[18px]" %}
@@ -45,15 +37,14 @@
           <button type="submit" class="btn btn-dark btn-md">Search</button>
         </form>
 
-        {# Category chips — preview-only filter handled in main.js (data-category-filter) #}
+        {# Category chips — server-side GET links #}
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter products by category">
           {% for category in categories %}
-            <button type="button"
-                    data-category-filter="{{ category.key }}"
-                    aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
-                    class="inline-flex h-9 items-center rounded-xl border px-3.5 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 {% if forloop.first %}border-ink-900 bg-ink-900 text-white shadow-sm{% else %}border-slate-200 bg-white text-slate-600 hover:bg-slate-50{% endif %}">
+            <a href="{% if category.key == 'all' %}?{% if search_query %}q={{ search_query|urlencode }}{% endif %}{% else %}?category={{ category.key }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% endif %}"
+               aria-pressed="{% if category.key == active_category or category.key == 'all' and not active_category %}true{% else %}false{% endif %}"
+               class="inline-flex h-9 items-center rounded-xl border px-3.5 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 {% if category.key == active_category or category.key == 'all' and not active_category %}border-ink-900 bg-ink-900 text-white shadow-sm{% else %}border-slate-200 bg-white text-slate-600 hover:bg-slate-50{% endif %}">
               {{ category.label }}
-            </button>
+            </a>
           {% endfor %}
         </div>
       </div>
@@ -65,54 +56,61 @@
       <p class="text-sm text-slate-500"><span data-product-count>{{ products|length }} products</span> shown</p>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-      {% for product in products %}
-        <article class="card flex flex-col p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ink-950/5"
-                 data-product-category="{{ product.category_key }}">
-          <div class="flex items-start justify-between gap-3">
-            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {% if product.category_key == 'parts' %}bg-sky-50 text-sky-600{% elif product.category_key == 'accessories' %}bg-violet-50 text-violet-600{% else %}bg-brand-50 text-brand-600{% endif %}">
-              {% icon product.icon "h-6 w-6" %}
-            </span>
-            {% if product.stock_state == 'ok' %}
-              {% include "components/status_badge.html" with label=product.stock_text variant="success" dot=True size="sm" only %}
-            {% elif product.stock_state == 'low' %}
-              {% include "components/status_badge.html" with label=product.stock_text variant="warning" dot=True size="sm" only %}
-            {% else %}
-              {% include "components/status_badge.html" with label=product.stock_text variant="danger" dot=True size="sm" only %}
-            {% endif %}
-          </div>
+    {% if products %}
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        {% for product in products %}
+          <article class="card flex flex-col p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ink-950/5"
+                   data-product-category="{{ product.category_key }}">
+            <div class="flex items-start justify-between gap-3">
+              <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {% if product.category_key == 'parts' %}bg-sky-50 text-sky-600{% elif product.category_key == 'accessories' %}bg-violet-50 text-violet-600{% else %}bg-brand-50 text-brand-600{% endif %}">
+                {% icon product.icon "h-6 w-6" %}
+              </span>
+              {% if product.stock_state == 'ok' %}
+                {% include "components/status_badge.html" with label=product.stock_text variant="success" dot=True size="sm" only %}
+              {% elif product.stock_state == 'low' %}
+                {% include "components/status_badge.html" with label=product.stock_text variant="warning" dot=True size="sm" only %}
+              {% else %}
+                {% include "components/status_badge.html" with label=product.stock_text variant="danger" dot=True size="sm" only %}
+              {% endif %}
+            </div>
 
-          <div class="mt-4 flex-1">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ product.category }}</p>
-            <h3 class="mt-1 text-sm font-semibold leading-snug text-slate-900">{{ product.name }}</h3>
-            <p class="mt-1 font-mono text-xs text-slate-400">{{ product.sku }}</p>
-          </div>
+            <div class="mt-4 flex-1">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ product.category }}</p>
+              <h3 class="mt-1 text-sm font-semibold leading-snug text-slate-900">{{ product.name }}</h3>
+              <p class="mt-1 font-mono text-xs text-slate-400">{{ product.sku }}</p>
+            </div>
 
-          <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-            <p class="text-base font-bold tabular-nums text-slate-900">{{ product.price }}</p>
-            {% if product.available %}
-              <button type="button"
-                      class="btn btn-primary btn-sm"
-                      data-demo-toast="Preview only — adding items to the cart will be connected soon."
-                      aria-label="Add {{ product.name }} to cart">
-                {% icon "plus" "h-4 w-4" %}<span>Add</span>
-              </button>
-            {% else %}
-              <button type="button" class="btn btn-secondary btn-sm" disabled>
-                {% icon "x" "h-3.5 w-3.5" %}<span>Unavailable</span>
-              </button>
-            {% endif %}
-          </div>
-        </article>
-      {% endfor %}
-    </div>
+            <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+              <p class="text-base font-bold tabular-nums text-slate-900">{{ product.price }}</p>
+              {% if product.available %}
+                <form method="post" action="{% url 'cashier:cart_add' %}" class="inline-flex">
+                  {% csrf_token %}
+                  <input type="hidden" name="product_id" value="{{ product.id }}">
+                  <input type="hidden" name="quantity" value="1">
+                  <button type="submit"
+                          class="btn btn-primary btn-sm"
+                          aria-label="Add {{ product.name }} to cart">
+                    {% icon "plus" "h-4 w-4" %}<span>Add</span>
+                  </button>
+                </form>
+              {% else %}
+                <button type="button" class="btn btn-secondary btn-sm" disabled>
+                  {% icon "x" "h-3.5 w-3.5" %}<span>Unavailable</span>
+                </button>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">
+        {% include "components/empty_state.html" with icon="package" title="No products found" description="Try a different search term or clear the category filter." only %}
+      </div>
+    {% endif %}
   </section>
 
-  {% comment %}
-     RIGHT — cart / current sale (placeholder layout + sample values)
-     {% endcomment %}
+  {# RIGHT — cart / current sale #}
   <aside class="xl:sticky xl:top-[96px]" aria-labelledby="cart-title">
-    {# On desktop the cart stays in view; it scrolls internally if the viewport is short #}
     <section class="card xl:max-h-[calc(100vh-120px)] xl:overflow-y-auto">
 
       <div class="card-header">
@@ -125,7 +123,7 @@
               <h2 id="cart-title" class="card-title">Current Sale</h2>
               <span class="badge badge-brand badge-sm">{{ cart.item_count }} items</span>
             </div>
-            <p class="card-subtitle">Unsaved sale · sample cart</p>
+            <p class="card-subtitle">Stock is checked when you complete the sale</p>
           </div>
         </div>
         <button type="button"
@@ -136,14 +134,14 @@
         </button>
       </div>
 
-      {# Optional customer name #}
+      {# Optional customer name (attached to the checkout form below) #}
       <div class="border-b border-slate-100 px-6 py-4">
         <label for="cart-customer" class="form-label">Customer <span class="font-normal text-slate-400">(optional)</span></label>
         <div class="relative">
           <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
             {% icon "user" "h-4 w-4" %}
           </span>
-          <input id="cart-customer" type="text" name="customer_name" placeholder="Walk-in customer" autocomplete="off" class="form-input pl-10">
+          <input id="cart-customer" type="text" name="customer_name" form="checkout-form" value="{{ customer_name }}" maxlength="100" placeholder="Walk-in customer" autocomplete="off" class="form-input pl-10">
         </div>
       </div>
 
@@ -163,29 +161,39 @@
             </div>
 
             <div class="mt-3 flex items-center justify-between pl-[52px]">
-              {# Quantity stepper — preview only (no cart calculations in JS) #}
               <div class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1">
-                <button type="button"
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        aria-label="Decrease quantity of {{ item.name }}"
-                        data-demo-toast="Preview only — quantity changes will be connected soon.">
-                  {% icon "minus" "h-3.5 w-3.5" %}
-                </button>
+                <form method="post" action="{% url 'cashier:cart_update' %}" class="inline-flex">
+                  {% csrf_token %}
+                  <input type="hidden" name="product_id" value="{{ item.product_id }}">
+                  <input type="hidden" name="quantity" value="{{ item.quantity|add:"-1" }}">
+                  <button type="submit"
+                          class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          aria-label="Decrease quantity of {{ item.name }}">
+                    {% icon "minus" "h-3.5 w-3.5" %}
+                  </button>
+                </form>
                 <span class="min-w-7 text-center text-sm font-semibold tabular-nums text-slate-900" aria-label="Quantity">{{ item.quantity }}</span>
-                <button type="button"
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                        aria-label="Increase quantity of {{ item.name }}"
-                        data-demo-toast="Preview only — quantity changes will be connected soon.">
-                  {% icon "plus" "h-3.5 w-3.5" %}
-                </button>
+                <form method="post" action="{% url 'cashier:cart_update' %}" class="inline-flex">
+                  {% csrf_token %}
+                  <input type="hidden" name="product_id" value="{{ item.product_id }}">
+                  <input type="hidden" name="quantity" value="{{ item.quantity|add:"1" }}">
+                  <button type="submit"
+                          class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          aria-label="Increase quantity of {{ item.name }}">
+                    {% icon "plus" "h-3.5 w-3.5" %}
+                  </button>
+                </form>
               </div>
-              <button type="button"
-                      class="btn btn-ghost btn-icon-sm hover:bg-rose-50 hover:text-rose-600"
-                      aria-label="Remove {{ item.name }} from cart"
-                      title="Remove item"
-                      data-demo-toast="Preview only — removing items will be connected soon.">
-                {% icon "trash-2" "h-4 w-4" %}
-              </button>
+              <form method="post" action="{% url 'cashier:cart_remove' %}" class="inline-flex">
+                {% csrf_token %}
+                <input type="hidden" name="product_id" value="{{ item.product_id }}">
+                <button type="submit"
+                        class="btn btn-ghost btn-icon-sm hover:bg-rose-50 hover:text-rose-600"
+                        aria-label="Remove {{ item.name }} from cart"
+                        title="Remove item">
+                  {% icon "trash-2" "h-4 w-4" %}
+                </button>
+              </form>
             </div>
           </li>
         {% empty %}
@@ -196,7 +204,7 @@
       </ul>
 
       {% if cart.items %}
-        {# Totals + payment (sample numbers supplied by the view) #}
+        {# Totals + payment #}
         <div class="space-y-4 border-t border-slate-100 bg-slate-50/60 px-6 py-5">
           <dl class="space-y-2.5 text-sm">
             <div class="flex items-center justify-between gap-4">
@@ -208,7 +216,7 @@
               <dd class="font-medium tabular-nums text-emerald-600">{{ cart.discount }}</dd>
             </div>
             <div class="flex items-center justify-between gap-4">
-              <dt class="text-slate-500">Tax (5%)</dt>
+              <dt class="text-slate-500">Tax ({{ cart.tax_percent }}%)</dt>
               <dd class="font-medium tabular-nums text-slate-900">{{ cart.tax }}</dd>
             </div>
             <div class="flex items-center justify-between gap-4 border-t border-slate-200 pt-3.5">
@@ -217,33 +225,36 @@
             </div>
           </dl>
 
-          <div>
-            <label for="cart-payment-method" class="form-label">Payment method</label>
-            <select id="cart-payment-method" name="payment_method" class="form-select">
-              {% for option in payment_method_options %}
-                <option value="{{ option.value }}">{{ option.label }}</option>
-              {% endfor %}
-            </select>
-          </div>
+          <form id="checkout-form" method="post" action="{% url 'cashier:checkout' %}" class="space-y-4">
+            {% csrf_token %}
+            <div>
+              <label for="cart-payment-method" class="form-label">Payment method</label>
+              <select id="cart-payment-method" name="payment_method" class="form-select">
+                {% for option in payment_method_options %}
+                  <option value="{{ option.value }}">{{ option.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
 
-          <div class="space-y-2.5">
-            <button type="button"
-                    class="btn btn-primary btn-lg w-full"
-                    data-demo-toast="Preview only — checkout and payment will be connected soon."
-                    data-demo-tone="info">
-              {% icon "banknote" "h-5 w-5" %}
-              <span>Charge {{ cart.total }}</span>
-            </button>
-            <button type="button"
-                    class="btn btn-secondary btn-md w-full"
-                    data-demo-toast="Preview only — holding a sale will be connected soon.">
-              {% icon "clock" "h-4 w-4" %}
-              <span>Hold Sale</span>
-            </button>
-          </div>
+            <div>
+              <label for="cart-amount" class="form-label">Amount received <span class="font-normal text-slate-400">(cash)</span></label>
+              <div class="relative">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-slate-400">{{ currency }}</span>
+                <input id="cart-amount" type="number" name="amount_tendered" step="0.01" min="0" placeholder="0.00" inputmode="decimal" class="form-input pl-10">
+              </div>
+              <p class="form-help">Required for cash. Card and transfer use the exact total.</p>
+            </div>
+
+            <div class="space-y-2.5">
+              <button type="submit" class="btn btn-primary btn-lg w-full">
+                {% icon "banknote" "h-5 w-5" %}
+                <span>Charge {{ cart.total }}</span>
+              </button>
+            </div>
+          </form>
 
           <p class="text-center text-xs leading-relaxed text-slate-400">
-            Stock deduction, totals and payments are handled by the backend after checkout.
+            Stock is checked and deducted only when the sale is completed.
           </p>
         </div>
       {% endif %}
@@ -253,5 +264,6 @@
 {% endblock %}
 
 {% block modals %}
-  {% include "components/modal.html" with modal_id="clear-cart-modal" title="Clear cart?" message="Remove all items from the current sale? This cannot be undone." icon="trash-2" tone="danger" size="sm" confirm_label="Clear Cart" confirm_variant="danger" confirm_icon="trash-2" confirm_toast="Preview only — clearing the cart will be enabled when cart management is connected." %}
+  {% include "components/modal.html" with modal_id="clear-cart-modal" title="Clear cart?" message="Remove all items from the current sale? This does not change inventory." icon="trash-2" tone="danger" size="sm" confirm_label="Clear Cart" confirm_variant="danger" confirm_icon="trash-2" confirm_form="clear-cart-form" %}
+  <form id="clear-cart-form" method="post" action="{% url 'cashier:cart_clear' %}" class="hidden">{% csrf_token %}</form>
 {% endblock %}

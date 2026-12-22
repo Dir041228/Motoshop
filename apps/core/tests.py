@@ -7,13 +7,18 @@ wiring. They do not test any business logic (none exists yet).
 import re
 from pathlib import Path
 
+import importlib.util
+import socket
+
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
+from apps.core.formatting import format_money
 
-class PageRoutingTests(SimpleTestCase):
+
+class PageRoutingTests(TestCase):
     """Every module must be reachable under its own URL and render its page."""
 
     pages = [
@@ -127,3 +132,55 @@ class IconLibraryTests(SimpleTestCase):
         }
         self.assertEqual(missing, {}, f"Icons missing from static/icons: {missing}")
         self.assertGreater(len(referenced), 30)
+
+
+def _load_launcher():
+    path = Path(settings.BASE_DIR) / "launcher.py"
+    spec = importlib.util.spec_from_file_location("motoshop_launcher", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class LauncherTests(SimpleTestCase):
+    """The offline desktop launcher files and helpers."""
+
+    def test_launcher_files_exist(self):
+        root = Path(settings.BASE_DIR)
+        self.assertTrue((root / "launcher.py").is_file())
+        bat = root / "launch_motoshop.bat"
+        self.assertTrue(bat.is_file())
+        self.assertIn("launcher.py", bat.read_text(encoding="utf-8"))
+
+    def test_server_command_starts_local_django(self):
+        launcher = _load_launcher()
+        command = launcher.build_server_command("python", 8001)
+        self.assertEqual(command[0], "python")
+        self.assertTrue(command[1].endswith("manage.py"))
+        self.assertIn("runserver", command)
+        self.assertIn("127.0.0.1:8001", command)
+        self.assertIn("--noreload", command)
+        migrate = launcher.migrate_command("python")
+        self.assertIn("migrate", migrate)
+        self.assertIn("--noinput", migrate)
+
+    def test_wait_for_port_detects_listening_socket(self):
+        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        try:
+            self.assertTrue(
+                _load_launcher().wait_for_port("127.0.0.1", port, timeout=2.0)
+            )
+        finally:
+            server.close()
+
+    def test_wait_for_port_times_out_when_nothing_listens(self):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        self.assertFalse(
+            _load_launcher().wait_for_port("127.0.0.1", port, timeout=0.4)
+        )
