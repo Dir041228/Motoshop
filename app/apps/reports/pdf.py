@@ -139,8 +139,8 @@ def _cleanup_font_config(font_config) -> None:
             pass
 
 
-def render_pdf(context: dict) -> bytes:
-    """Render the report template to PDF bytes locally."""
+def render_pdf(context: dict, template_name: str = "reports/pdf.html") -> bytes:
+    """Render a report template to PDF bytes locally."""
     configure_weasyprint_runtime()
     try:
         from weasyprint import HTML
@@ -151,7 +151,7 @@ def render_pdf(context: dict) -> bytes:
             "Extract the full MotoShop ZIP again, or contact your supplier."
         ) from exc
 
-    html = render_to_string("reports/pdf.html", context)
+    html = render_to_string(template_name, context)
     font_config = FontConfiguration()
     try:
         document = HTML(

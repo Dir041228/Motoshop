@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.testutils import login_as
 from apps.inventory.models import Category, Product
 from apps.sales.models import Transaction
 from apps.sales.services import checkout
@@ -14,6 +15,7 @@ from apps.sales.services import checkout
 
 class ReportsTestCase(TestCase):
     def setUp(self):
+        login_as(self.client, "admin")
         self.parts = Category.objects.get(slug="motorcycle-parts")
         self.oils = Category.objects.get(slug="engine-oils")
         self.brake = Product.objects.create(
@@ -58,12 +60,12 @@ class ReportsPageTests(ReportsTestCase):
 
         summary = response.context["summary"]
         self.assertEqual(summary["count"], 1)
-        self.assertEqual(summary["gross"], Decimal("79.28"))
+        self.assertEqual(summary["gross"], Decimal("75.50"))
         self.assertEqual(summary["items"], 5)
-        self.assertEqual(summary["average"], Decimal("79.28"))
+        self.assertEqual(summary["average"], Decimal("75.50"))
 
         stats = {stat["label"]: stat["value"] for stat in response.context["stats"]}
-        self.assertEqual(stats["Gross Sales"], "₱79.28")
+        self.assertEqual(stats["Gross Sales"], "₱75.50")
         self.assertEqual(stats["Transactions"], "1")
         self.assertEqual(stats["Items Sold"], "5")
 
@@ -78,7 +80,7 @@ class ReportsPageTests(ReportsTestCase):
         self.assertEqual(categories["Engine Oils"]["amount"], "₱51.00")
         self.assertEqual(categories["Motorcycle Parts"]["amount"], "₱24.50")
         self.assertContains(response, "Engine Oil 10W-40 (1L)")
-        self.assertContains(response, "₱79.28")
+        self.assertContains(response, "₱75.50")
 
     def test_empty_period_returns_zero_values(self):
         response = self.client.get(reverse("reports:index"), {"period": "year"})

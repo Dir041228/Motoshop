@@ -16,12 +16,12 @@ from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.testutils import login_as
 from apps.inventory.models import Category, Product, StockMovement
 from apps.sales.models import Transaction, TransactionItem
 from apps.sales.services import checkout
@@ -261,6 +261,7 @@ def pdf_page_boxes(pdf_bytes: bytes) -> list[tuple[float, float]]:
 
 class ReportPDFTestCase(TestCase):
     def setUp(self):
+        login_as(self.client, "admin")
         self.parts = Category.objects.get(slug="motorcycle-parts")
         self.oils = Category.objects.get(slug="engine-oils")
         self.oil = Product.objects.create(
@@ -320,8 +321,6 @@ class ReportPDFTestCase(TestCase):
 
 class PDFDownloadTests(ReportPDFTestCase):
     def test_logged_in_user_can_download_valid_pdf(self):
-        user = get_user_model().objects.create_user(username="cashier", password="secret")
-        self.client.force_login(user)
         self.make_sale([(self.oil.pk, 4)])
         response, body = self.download("month")
 
@@ -443,18 +442,21 @@ class PDFDownloadTests(ReportPDFTestCase):
         self.assertIn("All active products are above their reorder level.", text)
         self.assertIn("Period: This year (no other filters)", text)
 
-    def test_access_matches_existing_reports_page_and_unsafe_methods_are_rejected(self):
-        """The local app has no login/role layer, so PDF uses the same access as Reports."""
+    def test_access_requires_admin_role_and_unsafe_methods_are_rejected(self):
+        """Reports and PDF downloads are admin-only; unsafe methods stay rejected."""
         index = self.client.get(reverse("reports:index"))
         pdf_response, _ = self.download("month")
         self.assertEqual(index.status_code, 200)
         self.assertEqual(pdf_response.status_code, 200)
 
-        user = get_user_model().objects.create_user(username="regular", password="secret")
-        self.client.force_login(user)
-        self.assertEqual(self.client.get(reverse("reports:index")).status_code, 200)
-        self.assertEqual(self.download("month")[0].status_code, 200)
+        self.client.logout()
+        login_as(self.client, "cashier")
+        denied_index = self.client.get(reverse("reports:index"))
+        self.assertEqual(denied_index.status_code, 302)
+        self.assertEqual(denied_index["Location"], reverse("dashboard:index"))
+        self.assertEqual(self.download("month")[0].status_code, 302)
 
+        login_as(self.client, "admin")
         self.assertEqual(self.client.post(reverse("reports:pdf")).status_code, 405)
 
     def test_generation_does_not_modify_business_records(self):

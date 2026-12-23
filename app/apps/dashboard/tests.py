@@ -6,11 +6,15 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.cashier.views import index as _cashier_index  # noqa: F401
+from apps.core.testutils import login_as
 from apps.inventory.models import Category, Product
 from apps.sales.services import checkout
 
 
 class EmptyDashboardTests(TestCase):
+    def setUp(self):
+        login_as(self.client, "admin")
+
     def test_dashboard_with_no_data_shows_zeros(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -30,6 +34,7 @@ class EmptyDashboardTests(TestCase):
 
 class DashboardDataTests(TestCase):
     def setUp(self):
+        login_as(self.client, "admin")
         parts = Category.objects.get(slug="motorcycle-parts")
         oils = Category.objects.get(slug="engine-oils")
         self.brake = Product.objects.create(
@@ -65,7 +70,7 @@ class DashboardDataTests(TestCase):
         )
         response = self.client.get("/")
         stats = {stat["label"]: stat["value"] for stat in response.context["stats"]}
-        self.assertEqual(stats["Today's Sales"], "₱26.78")
+        self.assertEqual(stats["Today's Sales"], "₱25.50")
         self.assertEqual(stats["Total Products"], "3")
         self.assertEqual(stats["Low Stock Items"], "2")
         self.assertEqual(stats["Total Transactions"], "1")
@@ -74,10 +79,10 @@ class DashboardDataTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["cells"][0]["text"], sale.receipt_number)
         self.assertEqual(rows[0]["cells"][1]["text"], "Marco Reyes")
-        self.assertEqual(rows[0]["cells"][3]["text"], "₱26.78")
+        self.assertEqual(rows[0]["cells"][3]["text"], "₱25.50")
 
         chart = response.context["sales_chart"]
-        self.assertEqual(chart["total"], "₱26.78")
+        self.assertEqual(chart["total"], "₱25.50")
         last_day = chart["days"][-1]
         self.assertTrue(last_day["peak"])
         self.assertEqual(last_day["height"], 100)

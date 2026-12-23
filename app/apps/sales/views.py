@@ -1,17 +1,23 @@
-"""Sales History views: filtered list, receipt pages and CSV export."""
+"""Sales History views: filtered list, receipt pages, CSV and PDF export."""
 
 import csv
+import io
+import logging
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q, Sum
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from apps.core.formatting import format_money, quantize_money
 from apps.core.pagination import build_pagination, paginate
+from apps.core.version import APP_VERSION
+from apps.reports import pdf as pdf_reports
 from apps.shop_settings.models import ShopSettings
 
 from .models import Transaction
@@ -24,6 +30,12 @@ from .receipts import (
     payment_display,
     status_display,
 )
+
+
+logger = logging.getLogger(__name__)
+
+SALES_PDF_REPORT_TYPE = "Sales-History"
+SALES_PDF_TITLE = "Sales History Report"
 
 
 def _day_start(day):
@@ -138,6 +150,7 @@ def _transaction_row(transaction, settings_row):
     }
 
 
+@login_required
 def index(request):
     settings_row = ShopSettings.load()
     currency = settings_row.currency
@@ -164,6 +177,7 @@ def index(request):
     return render(request, "sales/index.html", context)
 
 
+@login_required
 def receipt(request, pk):
     settings_row = ShopSettings.load()
     transaction = get_object_or_404(
@@ -178,6 +192,7 @@ def receipt(request, pk):
     return render(request, "sales/receipt.html", context)
 
 
+@login_required
 def export(request):
     settings_row = ShopSettings.load()
     currency = settings_row.currency
@@ -209,3 +224,122 @@ def export(request):
             ]
         )
     return response
+
+
+@login_required
+@require_GET
+def pdf_download(request):
+    """Return the filtered sales history as a locally generated PDF."""
+    try:
+        settings_row = ShopSettings.load()
+        currency = settings_row.currency
+        q, period, status = _parse_filters(request)
+        transactions = list(_filtered_transactions(q, period, status))
+        generated_at = timezone.localtime()
+
+        period_label = next(
+            option["label"] for option in PERIOD_FILTER_OPTIONS if option["value"] == period
+        )
+        status_label = next(
+            option["label"] for option in STATUS_FILTER_OPTIONS if option["value"] == status
+        )
+
+        rows = []
+        paid_total = Decimal("0.00")
+        refunded_total = Decimal("0.00")
+        paid_count = 0
+        for tx in transactions:
+            payment_label, _ = payment_display(tx)
+            tx_status_label, tx_status_variant = status_display(tx)
+            quantity = sum(item.quantity for item in tx.items.all())
+            if tx.status == Transaction.Status.PAID:
+                paid_total += tx.total
+                paid_count += 1
+            elif tx.status == Transaction.Status.REFUNDED:
+                refunded_total += tx.total
+            rows.append(
+                {
+                    "receipt": tx.receipt_number,
+                    "datetime": format_datetime(tx.created_at),
+                    "customer": customer_display(tx),
+                    "items": f"{quantity} item" if quantity == 1 else f"{quantity} items",
+                    "payment": payment_label,
+                    "amount": format_money(tx.total, currency),
+                    "status_label": tx_status_label,
+                    "status_variant": tx_status_variant,
+                }
+            )
+
+        average = quantize_money(paid_total / paid_count) if paid_count else Decimal("0.00")
+        active_filters = [
+            f"Period: {period_label}",
+            f"Status: {status_label}",
+            f"Search: {q}" if q else "Search: none",
+        ]
+        context = {
+            "APP_VERSION": APP_VERSION,
+            "shop_name": settings_row.name,
+            "shop_address": settings_row.address,
+            "shop_phone": settings_row.phone,
+            "report_title": SALES_PDF_TITLE,
+            "report_type": SALES_PDF_REPORT_TYPE,
+            "generated_at_display": generated_at.strftime("%Y-%m-%d %H:%M"),
+            "period_name": period_label,
+            "status_name": status_label,
+            "search_text": q,
+            "active_filters_text": " · ".join(active_filters),
+            "stats": [
+                {
+                    "label": "Transactions",
+                    "value": str(len(rows)),
+                    "hint": "Matching the selected filters",
+                },
+                {
+                    "label": "Paid Sales",
+                    "value": format_money(paid_total, currency),
+                    "hint": "Sum of paid transactions",
+                },
+                {
+                    "label": "Refunded",
+                    "value": format_money(refunded_total, currency),
+                    "hint": "Sum of refunded transactions",
+                },
+                {
+                    "label": "Average Paid Sale",
+                    "value": format_money(average, currency),
+                    "hint": "Paid sales divided by paid transactions",
+                },
+            ],
+            "transactions": rows,
+            **{
+                f"font_{key}_uri": value
+                for key, value in pdf_reports.font_paths().items()
+            },
+        }
+
+        filename = pdf_reports.build_filename(
+            SALES_PDF_REPORT_TYPE,
+            generated_at.date(),
+        )
+        pdf_bytes = pdf_reports.render_pdf(context, template_name="sales/pdf.html")
+        if not pdf_bytes.startswith(b"%PDF-"):
+            raise ValueError("PDF renderer returned an invalid PDF document.")
+
+        response = FileResponse(
+            io.BytesIO(pdf_bytes),
+            content_type="application/pdf",
+            as_attachment=True,
+            filename=filename,
+        )
+        response["Cache-Control"] = "no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    except Exception:
+        logger.exception("Sales History PDF generation failed")
+        return HttpResponse(
+            "The PDF could not be generated. "
+            "Please try again, or contact your supplier if the problem continues.",
+            status=500,
+            content_type="text/plain; charset=utf-8",
+        )

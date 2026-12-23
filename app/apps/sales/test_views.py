@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.testutils import login_as
 from apps.inventory.models import Category, Product
 from apps.shop_settings.models import ShopSettings
 
@@ -16,6 +17,7 @@ from .services import checkout
 
 class SalesHistoryTestCase(TestCase):
     def setUp(self):
+        login_as(self.client, "cashier")
         parts = Category.objects.get(slug="motorcycle-parts")
         oils = Category.objects.get(slug="engine-oils")
         self.brake = Product.objects.create(
@@ -55,11 +57,11 @@ class SalesListViewTests(SalesHistoryTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, sale.receipt_number)
         self.assertContains(response, "Marco Reyes")
-        self.assertContains(response, "₱13.39")
+        self.assertContains(response, "₱12.75")
         stats = {stat["label"]: stat["value"] for stat in response.context["stats"]}
-        self.assertEqual(stats["Today's Revenue"], "₱13.39")
+        self.assertEqual(stats["Today's Revenue"], "₱12.75")
         self.assertEqual(stats["Today's Transactions"], "1")
-        self.assertEqual(stats["Average Sale"], "₱13.39")
+        self.assertEqual(stats["Average Sale"], "₱12.75")
 
     def test_search_by_receipt_and_customer(self):
         sale = self.make_sale(self.oil, 1, customer="Ana Dela Cruz")
@@ -124,7 +126,7 @@ class ReceiptViewTests(SalesHistoryTestCase):
         self.assertContains(response, "Engine Oil 10W-40 (1L)")
         self.assertContains(response, "₱12.75")
         self.assertContains(response, "₱25.50")
-        self.assertContains(response, "₱26.78")
+        self.assertNotContains(response, "Tax")
         self.assertContains(response, "Print Receipt")
         self.assertContains(response, "window.print()")
 
@@ -167,3 +169,49 @@ class SalesExportTests(SalesHistoryTestCase):
         body = response.content.decode("utf-8")
         self.assertIn(second.receipt_number, body)
         self.assertNotIn(first.receipt_number, body)
+
+
+class SalesPDFTests(SalesHistoryTestCase):
+    def download(self, params=None):
+        response = self.client.get(reverse("sales:pdf"), params or {})
+        if response.streaming:
+            body = b"".join(response.streaming_content)
+        else:
+            body = response.content
+        return response, body
+
+    def test_pdf_download_returns_valid_pdf_attachment(self):
+        self.make_sale(self.oil, 1, customer="Ana Dela Cruz")
+        response, body = self.download()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        today = timezone.localdate().isoformat()
+        self.assertIn(
+            f'attachment; filename="MotoShop-Sales-History-{today}.pdf"',
+            response["Content-Disposition"],
+        )
+        self.assertTrue(body.startswith(b"%PDF-"))
+        self.assertIn(b"%%EOF", body[-32:])
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_empty_result_still_returns_pdf(self):
+        response, body = self.download({"q": "no-such-customer"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(body.startswith(b"%PDF-"))
+
+    def test_filter_query_is_accepted(self):
+        self.make_sale(self.oil, 1, customer="Ana Dela Cruz")
+        response, body = self.download(
+            {"q": "Ana", "period": "7d", "status": "paid"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(body.startswith(b"%PDF-"))
+
+    def test_pdf_download_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("sales:pdf"))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith(reverse("login") + "?next="))

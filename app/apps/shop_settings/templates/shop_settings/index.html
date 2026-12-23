@@ -22,35 +22,6 @@
       </div>
     {% endif %}
 
-    <section class="card" aria-labelledby="shop-info-title">
-      <div class="card-header">
-        <div class="flex items-center gap-3.5">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-            {% icon "store" "h-5 w-5" %}
-          </span>
-          <div>
-            <h2 id="shop-info-title" class="card-title">Shop Information</h2>
-            <p class="card-subtitle">Shown on receipts and used across the system</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 gap-5 px-6 py-6 sm:grid-cols-2">
-        {% include "components/form_field.html" with field=form.shop_name only %}
-        {% include "components/form_field.html" with field=form.shop_phone only %}
-        {% include "components/form_field.html" with field=form.shop_email only %}
-        {% include "components/form_field.html" with field=form.currency only %}
-
-        <div class="sm:col-span-2">
-          {% include "components/form_field.html" with field=form.shop_address only %}
-        </div>
-
-        <div class="sm:col-span-2">
-          {% include "components/form_field.html" with field=form.receipt_footer only %}
-        </div>
-      </div>
-    </section>
-
     <section class="card" aria-labelledby="preferences-title">
       <div class="card-header">
         <div class="flex items-center gap-3.5">

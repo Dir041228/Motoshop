@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
+from apps.core.roles import ensure_fixed_users
 from apps.inventory.models import Category, Product, StockMovement
 
 from .models import Transaction, TransactionItem
@@ -52,7 +53,8 @@ class CheckoutTestCase(TestCase):
             stock_quantity=0,
             reorder_level=2,
         )
-        self.user = get_user_model().objects.create(username="cashier")
+        ensure_fixed_users()
+        self.user = get_user_model().objects.get(username="cashier")
 
 
 class CheckoutSuccessTests(CheckoutTestCase):
@@ -73,11 +75,11 @@ class CheckoutSuccessTests(CheckoutTestCase):
         # Totals are calculated on the server from database prices.
         self.assertEqual(sale.subtotal, Decimal("75.50"))
         self.assertEqual(sale.discount, Decimal("0.00"))
-        self.assertEqual(sale.tax_rate, Decimal("0.0500"))
-        self.assertEqual(sale.tax, Decimal("3.78"))  # 3.775 rounded half up
-        self.assertEqual(sale.total, Decimal("79.28"))
+        self.assertEqual(sale.tax_rate, Decimal("0.0000"))
+        self.assertEqual(sale.tax, Decimal("0.00"))
+        self.assertEqual(sale.total, Decimal("75.50"))
         self.assertEqual(sale.amount_tendered, Decimal("100.00"))
-        self.assertEqual(sale.change, Decimal("20.72"))
+        self.assertEqual(sale.change, Decimal("24.50"))
 
         items = {item.product_id: item for item in sale.items.all()}
         self.assertEqual(len(items), 2)
@@ -101,7 +103,7 @@ class CheckoutSuccessTests(CheckoutTestCase):
         self.assertEqual(oil_movement.stock_after, 1)
         self.assertIn(sale.receipt_number, oil_movement.reason)
 
-    def test_discount_and_tax_rounding(self):
+    def test_discount_without_tax(self):
         sale = checkout(
             items=[(self.oil.pk, 4), (self.brake.pk, 1)],
             amount_tendered=Decimal("80.00"),
@@ -109,9 +111,9 @@ class CheckoutSuccessTests(CheckoutTestCase):
         )
         self.assertEqual(sale.subtotal, Decimal("75.50"))
         self.assertEqual(sale.discount, Decimal("5.00"))
-        self.assertEqual(sale.tax, Decimal("3.53"))  # 70.50 * 5% = 3.525 -> 3.53
-        self.assertEqual(sale.total, Decimal("74.03"))
-        self.assertEqual(sale.change, Decimal("5.97"))
+        self.assertEqual(sale.tax, Decimal("0.00"))
+        self.assertEqual(sale.total, Decimal("70.50"))
+        self.assertEqual(sale.change, Decimal("9.50"))
 
     def test_duplicate_cart_lines_are_combined(self):
         sale = checkout(

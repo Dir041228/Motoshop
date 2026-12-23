@@ -4,6 +4,28 @@
 {% block title %}Sales History{% endblock %}
 
 {% block content %}
+<style>
+  @keyframes motoshop-spin {
+    to { transform: rotate(360deg); }
+  }
+  [data-pdf-spinner] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  [data-pdf-spinner].hidden {
+    display: none;
+  }
+  [data-pdf-spinner]::before {
+    content: "";
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    animation: motoshop-spin 0.75s linear infinite;
+  }
+</style>
 <div class="space-y-6">
 
   {# Today's sales summary #}
@@ -13,6 +35,8 @@
     {% endfor %}
   </section>
 
+  <p id="pdf-error" class="hidden rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert"></p>
+
   {# Transaction history #}
   <section class="card" aria-labelledby="transactions-title">
     <div class="card-header">
@@ -20,9 +44,20 @@
         <h2 id="transactions-title" class="card-title">Transaction History</h2>
         <p class="card-subtitle">Every sale recorded at the counter, newest first</p>
       </div>
-      <a href="{% url 'sales:export' %}?{{ export_query }}" class="btn btn-secondary btn-md">
-        {% icon "download" "h-4 w-4" %}<span>Export CSV</span>
-      </a>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="{% url 'sales:export' %}?{{ export_query }}" class="btn btn-secondary btn-md">
+          {% icon "download" "h-4 w-4" %}<span>Export CSV</span>
+        </a>
+        <a id="download-pdf-btn"
+           href="{% url 'sales:pdf' %}?q={{ filters.q|urlencode }}&period={{ filters.period|urlencode }}&status={{ filters.status|urlencode }}"
+           class="btn btn-secondary btn-md"
+           data-pdf-download>
+          <span data-pdf-icon>{% icon "file-text" "h-4 w-4" %}</span>
+          <span data-pdf-spinner class="hidden inline-flex h-4 w-4 items-center justify-center" aria-hidden="true">
+          </span>
+          <span data-pdf-label>Download PDF</span>
+        </a>
+      </div>
     </div>
 
     {# Filter toolbar — plain GET form #}
@@ -109,4 +144,88 @@
   {% for tx in transactions %}
     {% include "components/modal.html" with modal_id=tx.modal_id title="Receipt Preview" subtitle=tx.receipt icon="receipt-text" tone="brand" size="md" receipt=tx.receipt_context body_template="sales/partials/receipt_preview.html" confirm_label="Open Receipt / Print" confirm_href=tx.receipt_url cancel_label="Close" %}
   {% endfor %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  "use strict";
+  var link = document.querySelector("[data-pdf-download]");
+  if (!link || !window.fetch || !window.URL || !window.Blob) return;
+
+  var icon = link.querySelector("[data-pdf-icon]");
+  var spinner = link.querySelector("[data-pdf-spinner]");
+  var label = link.querySelector("[data-pdf-label]");
+  var errorBox = document.getElementById("pdf-error");
+  var busy = false;
+
+  function setBusy(active) {
+    link.style.pointerEvents = active ? "none" : "";
+    link.style.opacity = active ? "0.6" : "";
+    link.setAttribute("aria-busy", active ? "true" : "false");
+    if (icon) icon.classList.toggle("hidden", active);
+    if (spinner) spinner.classList.toggle("hidden", !active);
+    if (label) label.textContent = active ? "Preparing PDF..." : "Download PDF";
+  }
+
+  function filenameFromDisposition(header) {
+    if (!header) return "";
+    var match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(header);
+    var name = (match && (match[1] || match[2])) || "";
+    try { name = decodeURIComponent(name); } catch (error) { /* keep raw name */ }
+    return name.replace(/[\\/:*?"<>|]/g, "-").trim();
+  }
+
+  function showError(message) {
+    if (errorBox) {
+      errorBox.textContent = message;
+      errorBox.classList.remove("hidden");
+    }
+    if (typeof window.motoToast === "function") {
+      window.motoToast(message, "danger");
+    }
+  }
+
+  link.addEventListener("click", function (event) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    busy = true;
+    if (errorBox) errorBox.classList.add("hidden");
+    setBusy(true);
+
+    fetch(link.href, { credentials: "same-origin", cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("PDF request failed");
+        var filename = filenameFromDisposition(response.headers.get("Content-Disposition")) || "MotoShop-Sales-History.pdf";
+        return response.blob().then(function (blob) {
+          return { blob: blob, filename: filename };
+        });
+      })
+      .then(function (result) {
+        var url = URL.createObjectURL(result.blob);
+        var anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = result.filename;
+        anchor.style.display = "none";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      })
+      .catch(function () {
+        showError("The Sales History PDF could not be generated. Please try again.");
+      })
+      .finally(function () {
+        busy = false;
+        setBusy(false);
+      });
+  });
+})();
+</script>
 {% endblock %}

@@ -89,11 +89,13 @@
         {% endfor %}
       </div>
 
+      {% if IS_ADMIN %}
       <div class="card-footer">
         <a href="{% url 'inventory:index' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition hover:text-brand-700">
           View inventory {% icon "arrow-right" "h-4 w-4" %}
         </a>
       </div>
+      {% endif %}
     </section>
   </div>
 
@@ -148,11 +150,13 @@
         {% endfor %}
       </ul>
 
+      {% if IS_ADMIN %}
       <div class="card-footer">
         <a href="{% url 'inventory:index' %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition hover:text-brand-700">
           Restock in inventory {% icon "arrow-right" "h-4 w-4" %}
         </a>
       </div>
+      {% endif %}
     </section>
   </div>
 </div>

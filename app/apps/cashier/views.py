@@ -1,6 +1,7 @@
 """Cashier / POS views: product search, session cart and checkout."""
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
@@ -62,6 +63,7 @@ def _product_cards(products, currency):
     return cards
 
 
+@login_required
 def index(request):
     settings_row = ShopSettings.load()
     currency = settings_row.currency
@@ -100,6 +102,7 @@ def index(request):
     return render(request, "cashier/index.html", context)
 
 
+@login_required
 @require_POST
 def cart_add(request):
     product_id = _parse_int(request.POST.get("product_id"))
@@ -115,6 +118,7 @@ def cart_add(request):
     return _redirect_to_pos()
 
 
+@login_required
 @require_POST
 def cart_update(request):
     product_id = _parse_int(request.POST.get("product_id"))
@@ -128,6 +132,7 @@ def cart_update(request):
     return _redirect_to_pos()
 
 
+@login_required
 @require_POST
 def cart_remove(request):
     product_id = _parse_int(request.POST.get("product_id"))
@@ -137,6 +142,7 @@ def cart_remove(request):
     return _redirect_to_pos()
 
 
+@login_required
 @require_POST
 def cart_clear(request):
     services.clear_cart(request)
@@ -144,6 +150,7 @@ def cart_clear(request):
     return _redirect_to_pos()
 
 
+@login_required
 @require_POST
 def checkout_view(request):
     """Complete the sale from the server-side cart."""

@@ -173,6 +173,28 @@
     form.elements[name].value = value == null ? "" : value;
   }
 
+  function syncNewFields() {
+    if (!productForm) return;
+    var categorySelect = productForm.elements["category"];
+    var unitSelect = productForm.elements["unit"];
+    var categoryField = document.getElementById("new-category-field");
+    var unitField = document.getElementById("new-unit-field");
+    if (categoryField && categorySelect) {
+      categoryField.classList.toggle("hidden", categorySelect.value !== "__new__");
+    }
+    if (unitField && unitSelect) {
+      unitField.classList.toggle("hidden", unitSelect.value !== "__new__");
+    }
+  }
+
+  if (productForm) {
+    productForm.addEventListener("change", function (event) {
+      if (event.target.name === "category" || event.target.name === "unit") {
+        syncNewFields();
+      }
+    });
+  }
+
   var addButton = document.getElementById("add-product-btn");
   if (addButton) {
     addButton.addEventListener("click", function () {
@@ -180,15 +202,17 @@
         productForm.action = createUrl;
         productForm.reset();
         setValue(productForm, "name", "");
-        setValue(productForm, "sku", "");
         setValue(productForm, "brand", "");
         setValue(productForm, "category", "");
+        setValue(productForm, "new_category", "");
         setValue(productForm, "cost_price", "");
         setValue(productForm, "price", "");
         setValue(productForm, "reorder_level", "");
         setValue(productForm, "stock_quantity", "");
         setValue(productForm, "unit", "pcs");
+        setValue(productForm, "new_unit", "");
         setValue(productForm, "description", "");
+        syncNewFields();
       }
       if (stockField) stockField.classList.remove("hidden");
     });
@@ -200,18 +224,22 @@
       var data = button.dataset;
       productForm.action = data.editUrl;
       setValue(productForm, "name", data.name);
-      setValue(productForm, "sku", data.sku);
       setValue(productForm, "brand", data.brand);
       setValue(productForm, "category", data.category);
+      setValue(productForm, "new_category", "");
       setValue(productForm, "cost_price", data.costPrice);
       setValue(productForm, "price", data.price);
       setValue(productForm, "reorder_level", data.reorder);
       setValue(productForm, "stock_quantity", data.stock);
       setValue(productForm, "unit", data.unit);
+      setValue(productForm, "new_unit", "");
       setValue(productForm, "description", data.description);
+      syncNewFields();
       if (stockField) stockField.classList.add("hidden");
     });
   });
+
+  syncNewFields();
 
   document.querySelectorAll("[data-stock-product]").forEach(function (button) {
     button.addEventListener("click", function () {

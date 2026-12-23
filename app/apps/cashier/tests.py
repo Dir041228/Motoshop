@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.testutils import login_as
 from apps.inventory.models import Category, Product
 from apps.sales.models import Transaction, TransactionItem
 
@@ -13,6 +14,7 @@ from .services import CART_SESSION_KEY
 
 class CashierTestCase(TestCase):
     def setUp(self):
+        login_as(self.client, "cashier")
         parts = Category.objects.get(slug="motorcycle-parts")
         oils = Category.objects.get(slug="engine-oils")
         self.brake = Product.objects.create(
@@ -80,9 +82,10 @@ class CartTests(CashierTestCase):
         cart = page.context["cart"]
         self.assertEqual(cart["item_count"], 2)
         self.assertEqual(cart["subtotal"], "₱25.50")
-        self.assertEqual(cart["tax"], "₱1.28")  # 1.275 rounds half up
-        self.assertEqual(cart["total"], "₱26.78")
-        self.assertContains(page, "₱26.78")
+        self.assertEqual(cart["total"], "₱25.50")
+        self.assertNotIn("tax", cart)
+        self.assertNotContains(page, "Tax")
+        self.assertContains(page, "₱25.50")
 
     def test_add_out_of_stock_product_is_rejected(self):
         response = self.add(self.empty, 1, follow=True)
@@ -157,8 +160,8 @@ class CheckoutViewTests(CashierTestCase):
             follow=True,
         )
         sale = Transaction.objects.get()
-        self.assertEqual(sale.total, Decimal("79.28"))
-        self.assertEqual(sale.change, Decimal("20.72"))
+        self.assertEqual(sale.total, Decimal("75.50"))
+        self.assertEqual(sale.change, Decimal("24.50"))
         self.assertEqual(sale.customer_name, "Marco Reyes")
         self.assertEqual(sale.items.count(), 2)
         self.assertEqual(self.cart().get("items"), {})
@@ -246,4 +249,4 @@ class CheckoutViewTests(CashierTestCase):
         )
         sale = Transaction.objects.get()
         self.assertEqual(sale.subtotal, Decimal("12.75"))
-        self.assertEqual(sale.total, Decimal("13.39"))
+        self.assertEqual(sale.total, Decimal("12.75"))

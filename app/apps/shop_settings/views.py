@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.core import storage
+from apps.core.roles import admin_required
 from apps.core.version import APP_VERSION
 
 from .forms import ShopSettingsForm
@@ -63,7 +64,7 @@ def _storage(row):
 def _context(row, form=None):
     return {
         "page_title": "Settings",
-        "page_subtitle": "Shop profile, inventory preferences and local data.",
+        "page_subtitle": "Inventory preferences and local data.",
         "shop": _shop_dict(row),
         "form": form if form is not None else ShopSettingsForm(instance=row),
         "page_size_options": [
@@ -75,11 +76,13 @@ def _context(row, form=None):
     }
 
 
+@admin_required
 def index(request):
     row = ShopSettings.load()
     return render(request, "shop_settings/index.html", _context(row))
 
 
+@admin_required
 @require_POST
 def save(request):
     row = ShopSettings.load()
@@ -92,6 +95,7 @@ def save(request):
     return render(request, "shop_settings/index.html", _context(row, form=form))
 
 
+@admin_required
 @require_POST
 def backup(request):
     row = ShopSettings.load()

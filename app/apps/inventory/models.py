@@ -59,7 +59,7 @@ class Product(models.Model):
     )
     stock_quantity = models.PositiveIntegerField(default=0)
     reorder_level = models.PositiveIntegerField(default=0)
-    unit = models.CharField(max_length=10, choices=Unit.choices, default=Unit.PCS)
+    unit = models.CharField(max_length=10, default=Unit.PCS)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

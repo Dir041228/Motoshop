@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core.formatting import format_money
 from apps.core.pagination import build_pagination, paginate
+from apps.core.roles import admin_required
 from apps.shop_settings.models import ShopSettings
 
 from .forms import ProductForm, StockAdjustmentForm
@@ -187,10 +188,12 @@ def _page_context(
     return context
 
 
+@admin_required
 def index(request):
     return render(request, "inventory/index.html", _page_context(request))
 
 
+@admin_required
 def product_create(request):
     product_form_action = reverse("inventory:product_create")
     if request.method != "POST":
@@ -222,6 +225,7 @@ def product_create(request):
     return redirect("inventory:index")
 
 
+@admin_required
 @require_POST
 def product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk, is_active=True)
@@ -246,6 +250,7 @@ def product_edit(request, pk):
     return redirect("inventory:index")
 
 
+@admin_required
 @require_POST
 def product_delete(request, pk):
     product = get_object_or_404(Product, pk=pk, is_active=True)
@@ -255,6 +260,7 @@ def product_delete(request, pk):
     return redirect("inventory:index")
 
 
+@admin_required
 @require_POST
 def stock_adjust(request, pk):
     product = get_object_or_404(Product, pk=pk)

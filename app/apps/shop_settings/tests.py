@@ -9,7 +9,7 @@ from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from apps.core.formatting import format_money, quantize_money
-from apps.inventory.models import Category, Product
+from apps.core.testutils import login_as
 
 from .models import ShopSettings
 
@@ -50,72 +50,51 @@ class MoneyFormattingTests(TestCase):
 
 
 class SettingsViewTests(TestCase):
+    def setUp(self):
+        login_as(self.client, "admin")
+
     def payload(self, **overrides):
         data = {
-            "shop_name": "MotoShop Motorcycle Supply",
-            "shop_phone": "(02) 8123-4567",
-            "shop_email": "hello@motoshop.local",
-            "shop_address": "142 Rider's Avenue, Unit 4\nQuezon City",
-            "currency": "₱",
-            "receipt_footer": "Thank you for your purchase. Ride safe!",
             "low_stock_threshold": "5",
             "page_size": "10",
         }
         data.update(overrides)
         return data
 
-    def test_index_shows_saved_settings(self):
+    def test_index_shows_inventory_preferences_without_shop_info(self):
         response = self.client.get(reverse("settings:index"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "MotoShop Motorcycle Supply")
-        self.assertContains(response, "₱")
+        self.assertContains(response, "Inventory Preferences")
         self.assertContains(response, "Never")  # no backup yet
+        self.assertNotContains(response, "Shop Information")
+        self.assertNotContains(response, 'name="shop_email"')
 
     def test_save_updates_settings_and_redirects(self):
         response = self.client.post(
             reverse("settings:save"),
-            self.payload(shop_name="Rider Supply", shop_phone="0917-000-0000", page_size="25"),
+            self.payload(low_stock_threshold="7", page_size="25"),
         )
         self.assertEqual(response.status_code, 302)
         row = ShopSettings.load()
-        self.assertEqual(row.name, "Rider Supply")
-        self.assertEqual(row.phone, "0917-000-0000")
+        self.assertEqual(row.low_stock_threshold, 7)
         self.assertEqual(row.page_size, 25)
         page = self.client.get(reverse("settings:index"))
-        self.assertContains(page, "Rider Supply")
+        self.assertContains(page, "Inventory Preferences")
 
-    def test_save_rejects_invalid_email_and_keeps_old_value(self):
+    def test_save_leaves_hidden_shop_profile_unchanged(self):
+        before = ShopSettings.load()
+        original = (before.name, before.phone, before.email, before.address)
         response = self.client.post(
-            reverse("settings:save"), self.payload(shop_email="not-an-email")
+            reverse("settings:save"),
+            self.payload(shop_name="Someone Else", shop_email="not-an-email", currency="$"),
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("shop_email", response.context["form"].errors)
-        self.assertNotEqual(ShopSettings.load().email, "not-an-email")
-
-    def test_save_rejects_empty_name(self):
-        response = self.client.post(reverse("settings:save"), self.payload(shop_name=""))
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("shop_name", response.context["form"].errors)
+        self.assertEqual(response.status_code, 302)
+        row = ShopSettings.load()
+        self.assertEqual((row.name, row.phone, row.email, row.address), original)
+        self.assertEqual(row.currency, "₱")
 
     def test_save_requires_post(self):
         self.assertEqual(self.client.get(reverse("settings:save")).status_code, 405)
-
-    def test_currency_setting_is_used_by_other_pages(self):
-        category = Category.objects.get(slug="motorcycle-parts")
-        Product.objects.create(
-            name="Brake Pad Set",
-            sku="BRK-1001",
-            category=category,
-            price=Decimal("24.50"),
-            stock_quantity=5,
-            reorder_level=1,
-        )
-        self.client.post(reverse("settings:save"), self.payload(currency="$"))
-        inventory = self.client.get(reverse("inventory:index"))
-        self.assertContains(inventory, "$24.50")
-        self.client.post(reverse("settings:save"), self.payload(currency="₱"))
-        inventory = self.client.get(reverse("inventory:index"))
-        self.assertContains(inventory, "₱24.50")
 
     def test_backup_requires_post(self):
         self.assertEqual(self.client.get(reverse("settings:backup")).status_code, 405)
@@ -123,6 +102,9 @@ class SettingsViewTests(TestCase):
 
 class BackupViewTests(TransactionTestCase):
     """Backup runs outside an open transaction, like a real request."""
+
+    def setUp(self):
+        login_as(self.client, "admin")
 
     def test_backup_creates_sqlite_copy_and_updates_timestamp(self):
         with tempfile.TemporaryDirectory() as tmp:

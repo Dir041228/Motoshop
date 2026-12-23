@@ -2,6 +2,7 @@
 
 from django.db import transaction
 from django.db.models import F
+from django.utils.text import slugify
 
 from .models import Category, Product, StockMovement
 
@@ -20,6 +21,34 @@ CATEGORY_ICONS = {
 
 class StockAdjustmentError(Exception):
     pass
+
+
+def create_category(name: str) -> Category:
+    """Create a new active category with a unique slug."""
+    name = (name or "").strip()
+    base = (slugify(name) or "category")[:70]
+    slug = base
+    suffix = 2
+    while Category.objects.filter(slug=slug).exists():
+        suffix_text = f"-{suffix}"
+        slug = f"{base[:80 - len(suffix_text)]}{suffix_text}"
+        suffix += 1
+    return Category.objects.create(name=name, slug=slug, is_active=True)
+
+
+def generate_sku() -> str:
+    """Return the next free automatic SKU such as SKU-0001."""
+    numbers = []
+    for sku in Product.objects.filter(sku__startswith="SKU-").values_list("sku", flat=True):
+        tail = sku[4:]
+        if tail.isdigit():
+            numbers.append(int(tail))
+    number = max(numbers, default=0) + 1
+    while True:
+        candidate = f"SKU-{number:04d}"
+        if not Product.objects.filter(sku__iexact=candidate).exists():
+            return candidate
+        number += 1
 
 
 def category_key(category: Category) -> str:

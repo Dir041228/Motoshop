@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.core.testutils import login_as
 from apps.shop_settings.models import ShopSettings
 
 from .models import Category, Product, StockMovement
@@ -12,6 +13,7 @@ from .models import Category, Product, StockMovement
 
 class InventoryViewTestCase(TestCase):
     def setUp(self):
+        login_as(self.client, "admin")
         self.parts = Category.objects.get(slug="motorcycle-parts")
         self.oils = Category.objects.get(slug="engine-oils")
         self.brake = Product.objects.create(
@@ -74,6 +76,47 @@ class ProductCrudTests(InventoryViewTestCase):
         self.assertEqual(movement.stock_before, 0)
         self.assertEqual(movement.stock_after, 8)
         self.assertEqual(movement.reason, "Opening stock")
+
+    def test_create_product_without_sku_field_generates_one(self):
+        data = self.product_payload()
+        data.pop("sku")
+        response = self.client.post(reverse("inventory:product_create"), data)
+        self.assertEqual(response.status_code, 302)
+        product = Product.objects.get(name="Clutch Cable – Heavy Duty")
+        self.assertTrue(product.sku.startswith("SKU-"))
+        page = self.client.get(reverse("inventory:index"))
+        self.assertNotContains(page, 'name="sku"')
+
+    def test_create_product_with_new_category(self):
+        response = self.client.post(
+            reverse("inventory:product_create"),
+            self.product_payload(category="__new__", new_category="Helmet Locks"),
+        )
+        self.assertEqual(response.status_code, 302)
+        category = Category.objects.get(name="Helmet Locks")
+        self.assertEqual(category.slug, "helmet-locks")
+        product = Product.objects.get(sku="CLT-2310")
+        self.assertEqual(product.category, category)
+
+    def test_create_product_with_new_unit(self):
+        response = self.client.post(
+            reverse("inventory:product_create"),
+            self.product_payload(unit="__new__", new_unit="Boxes"),
+        )
+        self.assertEqual(response.status_code, 302)
+        product = Product.objects.get(sku="CLT-2310")
+        self.assertEqual(product.unit, "boxes")
+        page = self.client.get(reverse("inventory:index"))
+        self.assertContains(page, 'value="boxes"')
+
+    def test_create_product_with_new_category_requires_a_name(self):
+        response = self.client.post(
+            reverse("inventory:product_create"),
+            self.product_payload(category="__new__", new_category=""),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("new_category", response.context["form"].errors)
+        self.assertFalse(Product.objects.filter(sku="CLT-2310").exists())
 
     def test_create_product_with_zero_stock_has_no_movement(self):
         response = self.client.post(

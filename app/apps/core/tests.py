@@ -17,10 +17,14 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from apps.core.formatting import format_money
+from apps.core.testutils import login_as
 
 
 class PageRoutingTests(TestCase):
     """Every module must be reachable under its own URL and render its page."""
+
+    def setUp(self):
+        login_as(self.client, "admin")
 
     pages = [
         ("dashboard:index", "/", "dashboard/index.html", "Dashboard"),
@@ -62,6 +66,9 @@ class PageRoutingTests(TestCase):
 
 class StaticAssetTests(TestCase):
     """The compiled Tailwind stylesheet and local JS must exist on disk."""
+
+    def setUp(self):
+        login_as(self.client, "admin")
 
     def test_compiled_assets_exist(self):
         for asset in ["css/output.css", "js/main.js", "images/favicon.svg"]:

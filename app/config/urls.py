@@ -5,6 +5,7 @@ routes (create/edit/adjust/checkout/etc.) belong in that app's own urls.py.
 """
 
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 from apps.core.views import health
@@ -13,6 +14,14 @@ urlpatterns = [
     # Local readiness probe for launcher.py (not linked from the user interface).
     path("health/", health, name="health"),
     path("admin/", admin.site.urls),
+    path(
+        "login/",
+        auth_views.LoginView.as_view(
+            template_name="pages/login.html", redirect_authenticated_user=True
+        ),
+        name="login",
+    ),
+    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("", include("apps.dashboard.urls", namespace="dashboard")),
     path("inventory/", include("apps.inventory.urls", namespace="inventory")),
     path("cashier/", include("apps.cashier.urls", namespace="cashier")),

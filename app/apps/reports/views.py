@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.core.formatting import format_money, quantize_money
+from apps.core.roles import admin_required
 from apps.core.version import APP_VERSION
 from apps.inventory.models import Category, Product
 from apps.sales.models import Transaction, TransactionItem
@@ -394,6 +395,7 @@ def _build_report(period: str, settings_row):
     }
 
 
+@admin_required
 def index(request):
     period = _clean_period(request.GET.get("period"))
     settings_row = ShopSettings.load()
@@ -406,6 +408,7 @@ def index(request):
     return render(request, "reports/index.html", context)
 
 
+@admin_required
 @require_GET
 def pdf_download(request):
     """Return the selected report as a locally generated PDF download."""
@@ -465,6 +468,7 @@ def pdf_download(request):
         )
 
 
+@admin_required
 def export(request):
     period = _clean_period(request.GET.get("period"))
     settings_row = ShopSettings.load()

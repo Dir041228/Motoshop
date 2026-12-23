@@ -30,27 +30,25 @@
         <span>New Sale</span>
       </a>
 
-      <button type="button"
-              class="btn btn-secondary btn-icon relative"
-              aria-label="Notifications"
-              title="Notifications">
-        {% icon "bell" "h-[18px] w-[18px]" %}
-        <span class="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white" aria-hidden="true"></span>
-      </button>
-
       <div class="ml-0.5 hidden h-8 w-px bg-slate-200 sm:block" aria-hidden="true"></div>
 
-      <button type="button"
-              class="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:pr-2.5"
-              aria-label="Account menu"
-              title="Shop Staff">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-900 text-xs font-bold tracking-wide text-white">SA</span>
+      <div class="flex items-center gap-2.5 rounded-xl p-1.5 md:pr-2.5" title="{{ request.user.username|capfirst }}">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-900 text-xs font-bold tracking-wide text-white">{{ request.user.username|slice:":2"|upper }}</span>
         <span class="hidden text-left md:block">
-          <span class="block text-sm font-semibold leading-tight text-slate-900">Shop Staff</span>
-          <span class="block text-xs leading-tight text-slate-500">Cashier</span>
+          <span class="block text-sm font-semibold leading-tight text-slate-900">{{ request.user.username|capfirst }}</span>
+          <span class="block text-xs leading-tight text-slate-500">{{ USER_ROLE_LABEL }}</span>
         </span>
-        <span class="hidden text-slate-400 md:block">{% icon "chevron-down" "h-4 w-4" %}</span>
-      </button>
+      </div>
+
+      <form method="post" action="{% url 'logout' %}" class="ml-0.5">
+        {% csrf_token %}
+        <button type="submit"
+                class="btn btn-secondary btn-icon"
+                aria-label="Log out"
+                title="Log out">
+          {% icon "log-out" "h-[18px] w-[18px]" %}
+        </button>
+      </form>
     </div>
   </div>
 </header>

@@ -147,18 +147,12 @@ def build_cart_context(request, settings_row) -> dict:
             }
         )
 
-    rate = settings_row.tax_rate
-    tax = quantize_money((subtotal) * rate)
-    total = quantize_money(subtotal + tax)
-    percent = (rate * Decimal("100")).normalize()
-    tax_percent = format(percent, "f")
+    total = quantize_money(subtotal)
 
     return {
         "items": lines,
         "item_count": item_count,
         "subtotal": format_money(subtotal, currency),
         "discount": format_money(Decimal("0.00"), currency),
-        "tax": format_money(tax, currency),
-        "tax_percent": tax_percent,
         "total": format_money(total, currency),
     }

@@ -15,10 +15,15 @@
       {% include "components/form_field.html" with field=form.name only %}
     </div>
 
-    {% include "components/form_field.html" with field=form.sku only %}
     {% include "components/form_field.html" with field=form.brand only %}
     {% include "components/form_field.html" with field=form.category only %}
+    <div id="new-category-field" class="hidden sm:col-span-2">
+      {% include "components/form_field.html" with field=form.new_category only %}
+    </div>
     {% include "components/form_field.html" with field=form.unit only %}
+    <div id="new-unit-field" class="hidden sm:col-span-2">
+      {% include "components/form_field.html" with field=form.new_unit only %}
+    </div>
     {% include "components/form_field.html" with field=form.cost_price only %}
     {% include "components/form_field.html" with field=form.price only %}
     {% include "components/form_field.html" with field=form.reorder_level only %}

@@ -14,7 +14,6 @@ from django.utils import timezone
 
 from apps.core.formatting import quantize_money
 from apps.inventory.models import Product, StockMovement
-from apps.shop_settings.models import ShopSettings
 
 from .models import Transaction, TransactionItem
 
@@ -111,7 +110,6 @@ def checkout(
     discount=Decimal("0.00"),
     customer_name: str = "",
     cashier=None,
-    tax_rate=None,
 ) -> Transaction:
     """Validate and complete a sale, then return the saved Transaction.
 
@@ -130,13 +128,7 @@ def checkout(
     if discount < 0:
         raise InvalidDiscountError("Discount cannot be negative.")
 
-    settings = ShopSettings.load()
-    if tax_rate is None:
-        rate = settings.tax_rate
-    else:
-        rate = _to_decimal(tax_rate, "Tax rate")
-    if rate < 0 or rate > 1:
-        raise CheckoutError("Tax rate must be between 0 and 1.")
+    rate = Decimal("0.0000")
 
     products = {
         product.pk: product
@@ -167,9 +159,8 @@ def checkout(
     if discount > subtotal:
         raise InvalidDiscountError("Discount cannot be more than the subtotal.")
 
-    taxable = subtotal - discount
-    tax = quantize_money(taxable * rate)
-    total = quantize_money(taxable + tax)
+    tax = Decimal("0.00")
+    total = quantize_money(subtotal - discount)
 
     if amount_tendered is None:
         if payment_method == Transaction.PaymentMethod.CASH:

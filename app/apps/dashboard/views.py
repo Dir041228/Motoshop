@@ -3,6 +3,7 @@
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F, Q, Sum
 from django.shortcuts import render
 from django.utils import timezone
@@ -268,6 +269,7 @@ def _low_stock_items():
     return items
 
 
+@login_required
 def index(request):
     settings_row = ShopSettings.load()
     currency = settings_row.currency

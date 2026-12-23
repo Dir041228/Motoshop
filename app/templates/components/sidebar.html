@@ -37,6 +37,7 @@
             <span>Dashboard</span>
           </a>
         </li>
+        {% if IS_ADMIN %}
         <li>
           <a href="{% url 'inventory:index' %}"
              class="nav-link {% if ns == 'inventory' %}nav-link-active{% endif %}"
@@ -45,6 +46,7 @@
             <span>Inventory</span>
           </a>
         </li>
+        {% endif %}
         <li>
           <a href="{% url 'cashier:index' %}"
              class="nav-link {% if ns == 'cashier' %}nav-link-active{% endif %}"
@@ -62,6 +64,7 @@
             <span>Sales History</span>
           </a>
         </li>
+        {% if IS_ADMIN %}
         <li>
           <a href="{% url 'reports:index' %}"
              class="nav-link {% if ns == 'reports' %}nav-link-active{% endif %}"
@@ -70,9 +73,11 @@
             <span>Reports</span>
           </a>
         </li>
+        {% endif %}
       </ul>
     </div>
 
+    {% if IS_ADMIN %}
     <div>
       <p class="nav-section-label">System</p>
       <ul class="space-y-1">
@@ -86,6 +91,7 @@
         </li>
       </ul>
     </div>
+    {% endif %}
   </nav>
 
   {# Offline status card #}

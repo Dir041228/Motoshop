@@ -1,0 +1,125 @@
+{% load static ui_tags %}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1a1c21">
+  <title>Sign in · MotoShop</title>
+  <meta name="description" content="MotoShop — offline motorcycle shop inventory and cashier management system.">
+  <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/output.css' %}">
+</head>
+<body class="min-h-full bg-canvas font-sans text-slate-700 antialiased">
+  <main class="flex min-h-screen items-center justify-center px-4 py-6">
+    <div class="w-full max-w-md">
+
+      <div class="flex items-center justify-center gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-[0_8px_20px_-6px_rgba(249,115,22,0.7)]">
+          {% icon "gauge" "h-5 w-5" %}
+        </span>
+        <span class="leading-none">
+          <span class="block text-[17px] font-bold tracking-tight text-slate-900">MotoShop</span>
+          <span class="mt-1.5 block text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Inventory &amp; POS</span>
+        </span>
+      </div>
+
+      <section class="card mt-5">
+        <div class="card-header">
+          <div>
+            <h1 class="card-title">Sign in</h1>
+            <p class="card-subtitle">Use your shop staff account to open MotoShop.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <form method="post" action="{% url 'login' %}" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+
+            <div>
+              <label for="id_username" class="form-label">Username</label>
+              <input id="id_username"
+                     name="username"
+                     type="text"
+                     value="{{ form.username.value|default:'' }}"
+                     class="form-input"
+                     autocomplete="username"
+                     autocapitalize="none"
+                     required
+                     autofocus>
+              {% for error in form.username.errors %}
+                <p class="form-error">{% icon "circle-alert" "h-3.5 w-3.5 shrink-0" %}<span>{{ error }}</span></p>
+              {% endfor %}
+            </div>
+
+            <div>
+              <label for="id_password" class="form-label">Password</label>
+              <div class="relative">
+                <input id="id_password"
+                       name="password"
+                       type="password"
+                       class="form-input pr-10"
+                       autocomplete="current-password"
+                       required>
+                <button type="button"
+                        id="toggle-password"
+                        class="absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                        title="Show password">
+                  <span data-password-role="show">{% icon "eye" "h-[18px] w-[18px]" %}</span>
+                  <span data-password-role="hide" class="hidden">{% icon "eye-off" "h-[18px] w-[18px]" %}</span>
+                </button>
+              </div>
+              {% for error in form.password.errors %}
+                <p class="form-error">{% icon "circle-alert" "h-3.5 w-3.5 shrink-0" %}<span>{{ error }}</span></p>
+              {% endfor %}
+            </div>
+
+            {% if form.non_field_errors %}
+              <p class="form-error">
+                {% icon "circle-alert" "h-3.5 w-3.5 shrink-0" %}
+                <span>Wrong username or password. Try again.</span>
+              </p>
+            {% endif %}
+
+            <button type="submit" class="btn btn-primary btn-md w-full">
+              {% icon "user" "h-4 w-4" %}
+              <span>Sign in</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <p class="mt-4 text-center text-xs text-slate-400">
+        Runs on this computer only. No internet connection is required.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      var input = document.getElementById("id_password");
+      var button = document.getElementById("toggle-password");
+      if (!input || !button) return;
+
+      var showIcon = button.querySelector('[data-password-role="show"]');
+      var hideIcon = button.querySelector('[data-password-role="hide"]');
+
+      function setVisible(visible) {
+        input.type = visible ? "text" : "password";
+        button.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+        button.setAttribute("title", visible ? "Hide password" : "Show password");
+        button.setAttribute("aria-pressed", visible ? "true" : "false");
+        showIcon.classList.toggle("hidden", visible);
+        hideIcon.classList.toggle("hidden", !visible);
+      }
+
+      button.addEventListener("click", function () {
+        setVisible(input.type === "password");
+      });
+    });
+  </script>
+</body>
+</html>
