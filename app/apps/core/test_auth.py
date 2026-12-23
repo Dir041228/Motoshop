@@ -85,6 +85,7 @@ class RoleAccessTests(TestCase):
         dashboard = self.client.get("/")
         for url in ["/inventory/", "/reports/", "/settings/", "/users/"]:
             self.assertContains(dashboard, f'href="{url}"')
+        self.assertNotContains(dashboard, "Cashier / POS")
         self.assertContains(dashboard, "Admin")
 
     def test_cashier_sees_only_cashier_links(self):
