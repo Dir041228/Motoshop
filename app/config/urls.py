@@ -30,4 +30,5 @@ urlpatterns = [
     # /settings/ is owned by the shop_settings app because "settings" would
     # clash with django.conf.settings and confuse imports.
     path("settings/", include("apps.shop_settings.urls", namespace="settings")),
+    path("users/", include("apps.user_management.urls", namespace="users")),
 ]

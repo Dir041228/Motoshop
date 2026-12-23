@@ -48,15 +48,6 @@
         </li>
         {% endif %}
         <li>
-          <a href="{% url 'cashier:index' %}"
-             class="nav-link {% if ns == 'cashier' %}nav-link-active{% endif %}"
-             {% if ns == 'cashier' %}aria-current="page"{% endif %} data-sidebar-link>
-            {% icon "shopping-cart" "h-5 w-5 shrink-0" %}
-            <span>Cashier / POS</span>
-            <span class="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider {% if ns == 'cashier' %}bg-white/20 text-white{% else %}bg-white/[0.06] text-zinc-400{% endif %}">POS</span>
-          </a>
-        </li>
-        <li>
           <a href="{% url 'sales:index' %}"
              class="nav-link {% if ns == 'sales' %}nav-link-active{% endif %}"
              {% if ns == 'sales' %}aria-current="page"{% endif %} data-sidebar-link>
@@ -81,6 +72,14 @@
     <div>
       <p class="nav-section-label">System</p>
       <ul class="space-y-1">
+        <li>
+          <a href="{% url 'users:index' %}"
+             class="nav-link {% if ns == 'users' %}nav-link-active{% endif %}"
+             {% if ns == 'users' %}aria-current="page"{% endif %} data-sidebar-link>
+            {% icon "users" "h-5 w-5 shrink-0" %}
+            <span>User Management</span>
+          </a>
+        </li>
         <li>
           <a href="{% url 'settings:index' %}"
              class="nav-link {% if ns == 'settings' %}nav-link-active{% endif %}"

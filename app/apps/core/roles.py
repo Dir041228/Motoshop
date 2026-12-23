@@ -35,18 +35,35 @@ ROLE_LABELS = {
 
 
 def ensure_fixed_users(sender=None, **kwargs):
-    """Create or reset the fixed admin and cashier accounts.
+    """Create the default admin and cashier accounts when they are missing.
+
+    Existing accounts are never reset, so credentials changed from User
+    Management survive a ``migrate`` run. The default cashier is only seeded
+    alongside a brand-new admin account, which means removing all cashiers
+    stays permanent after a restart.
 
     Connected to ``post_migrate``. It is safe to call more than once.
     """
     user_model = get_user_model()
-    for username, spec in FIXED_USERS.items():
-        group, _ = Group.objects.get_or_create(name=spec["group"])
-        user, _ = user_model.objects.get_or_create(username=username)
-        user.is_active = True
-        user.set_password(spec["password"])
-        user.save()
-        user.groups.set([group])
+
+    admin_group, _ = Group.objects.get_or_create(name=ROLE_ADMIN_GROUP)
+    admin, admin_created = user_model.objects.get_or_create(username="admin")
+    if admin_created:
+        admin.set_password(FIXED_USERS["admin"]["password"])
+    admin.is_active = True
+    admin.save()
+    admin.groups.set([admin_group])
+
+    if not admin_created:
+        return
+
+    cashier_group, _ = Group.objects.get_or_create(name=ROLE_CASHIER_GROUP)
+    cashier, cashier_created = user_model.objects.get_or_create(username="cashier")
+    if cashier_created:
+        cashier.set_password(FIXED_USERS["cashier"]["password"])
+        cashier.is_active = True
+        cashier.save()
+        cashier.groups.set([cashier_group])
 
 
 def role_of(user):

@@ -1,0 +1,20 @@
+{% load ui_tags %}
+{# Shared add/edit cashier form. The page JavaScript sets the action and values for edit. #}
+<form id="cashier-form" method="post" action="{{ user_form_action|default:'' }}" class="space-y-5">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+    <div class="flex items-start gap-2.5 rounded-xl bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-700">
+      {% icon "circle-alert" "mt-0.5 h-4 w-4 shrink-0" %}
+      <div>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+    </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+    {% include "components/form_field.html" with field=form.name only %}
+    {% include "components/form_field.html" with field=form.username only %}
+    <div class="sm:col-span-2">
+      {% include "components/form_field.html" with field=form.password only %}
+    </div>
+  </div>
+</form>

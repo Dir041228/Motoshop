@@ -14,6 +14,7 @@ ALL_PAGES = [
     "/sales/",
     "/reports/",
     "/settings/",
+    "/users/",
 ]
 
 
@@ -82,7 +83,7 @@ class RoleAccessTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
         dashboard = self.client.get("/")
-        for url in ["/inventory/", "/reports/", "/settings/"]:
+        for url in ["/inventory/", "/reports/", "/settings/", "/users/"]:
             self.assertContains(dashboard, f'href="{url}"')
         self.assertContains(dashboard, "Admin")
 
@@ -93,7 +94,7 @@ class RoleAccessTests(TestCase):
 
         for url in ["/cashier/", "/sales/"]:
             self.assertContains(dashboard, f'href="{url}"')
-        for url in ["/inventory/", "/reports/", "/settings/"]:
+        for url in ["/inventory/", "/reports/", "/settings/", "/users/"]:
             self.assertNotContains(dashboard, f'href="{url}"')
         self.assertContains(dashboard, "Cashier")
 
@@ -111,6 +112,7 @@ class RoleAccessTests(TestCase):
             "/reports/export/",
             "/reports/export/pdf/",
             "/settings/",
+            "/users/",
         ]:
             with self.subTest(url=url):
                 response = self.client.get(url)
@@ -126,6 +128,9 @@ class RoleAccessTests(TestCase):
             "settings:backup",
             "reports:export",
             "reports:pdf",
+            "users:create",
+            "users:edit",
+            "users:delete",
         ]
         for url_name in blocked_posts:
             with self.subTest(url_name=url_name):
@@ -133,6 +138,8 @@ class RoleAccessTests(TestCase):
                     "inventory:product_edit",
                     "inventory:product_delete",
                     "inventory:stock_adjust",
+                    "users:edit",
+                    "users:delete",
                 } else []
                 response = self.client.post(reverse(url_name, args=args))
                 self.assertEqual(response.status_code, 302)

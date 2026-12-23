@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}User Management{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {% if open_modal %}<span data-auto-open="{{ open_modal }}" hidden></span>{% endif %}
+
+  {# Cashier accounts #}
+  <section class="card" aria-labelledby="cashier-list-title">
+    <div class="card-header">
+      <div>
+        <h2 id="cashier-list-title" class="card-title">Cashier Accounts</h2>
+        <p class="card-subtitle">{{ cashier_count }} cashier account{{ cashier_count|pluralize }} can sign in to the POS</p>
+      </div>
+      {% include "components/button.html" with label="Add Cashier" icon="plus" variant="primary" size="md" id="add-cashier-btn" data_modal_open="user-modal" data_modal_title="Add Cashier" only %}
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Cashier</th>
+            <th scope="col">Username</th>
+            <th scope="col">Role</th>
+            <th scope="col" class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cashier in cashiers %}
+            <tr>
+              <td>
+                <div class="flex items-center gap-3.5">
+                  <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sm font-bold text-sky-600">{{ cashier.initials }}</span>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-slate-900">{{ cashier.name }}</p>
+                    <p class="mt-0.5 text-xs text-slate-400">{% if cashier.is_active %}Active account{% else %}Inactive account{% endif %}</p>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="font-mono text-xs font-semibold text-slate-700">{{ cashier.username }}</span>
+              </td>
+              <td>
+                {% include "components/status_badge.html" with label="Cashier" variant="info" dot=True only %}
+              </td>
+              <td>
+                <div class="flex items-center justify-end gap-1">
+                  <button type="button"
+                          class="btn btn-ghost btn-icon-sm hover:bg-brand-50 hover:text-brand-600"
+                          data-modal-open="user-modal"
+                          data-modal-title="Edit Cashier"
+                          data-edit-cashier
+                          data-edit-url="{{ cashier.edit_url }}"
+                          data-name="{{ cashier.name }}"
+                          data-username="{{ cashier.username }}"
+                          title="Edit cashier"
+                          aria-label="Edit {{ cashier.name }}">
+                    {% icon "pencil" "h-4 w-4" %}
+                  </button>
+                  <button type="button"
+                          class="btn btn-ghost btn-icon-sm hover:bg-rose-50 hover:text-rose-600"
+                          data-modal-open="delete-user-modal"
+                          data-modal-title="Remove Cashier"
+                          data-delete-cashier
+                          data-delete-url="{{ cashier.delete_url }}"
+                          title="Remove cashier"
+                          aria-label="Remove {{ cashier.name }}">
+                    {% icon "trash-2" "h-4 w-4" %}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4">
+                {% include "components/empty_state.html" with icon="users" title="No cashier accounts yet" description="Add a cashier so staff can sign in to the Cashier / POS." only %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block modals %}
+  {# Add / edit cashier #}
+  {% include "components/modal.html" with modal_id="user-modal" title=user_modal_title subtitle="Cashiers can sign in to the Cashier / POS, Dashboard and Sales History." icon="users" tone="brand" size="lg" body_template="user_management/partials/cashier_form.html" confirm_label="Save Cashier" confirm_form="cashier-form" confirm_icon="save" %}
+
+  {# Remove confirmation #}
+  {% include "components/modal.html" with modal_id="delete-user-modal" title="Remove Cashier?" message="This account will no longer be able to sign in. Past sales and receipts stay in Sales History." icon="trash-2" tone="danger" size="sm" confirm_label="Remove Cashier" confirm_variant="danger" confirm_icon="trash-2" confirm_form="delete-user-form" %}
+  <form id="delete-user-form" method="post" action="" class="hidden">{% csrf_token %}</form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  "use strict";
+  var createUrl = "{{ user_create_url }}";
+  var cashierForm = document.getElementById("cashier-form");
+  var deleteForm = document.getElementById("delete-user-form");
+  var passwordInput = document.getElementById("id_password");
+
+  function setValue(form, name, value) {
+    if (!form || !form.elements[name]) return;
+    form.elements[name].value = value == null ? "" : value;
+  }
+
+  var addButton = document.getElementById("add-cashier-btn");
+  if (addButton) {
+    addButton.addEventListener("click", function () {
+      if (!cashierForm) return;
+      cashierForm.action = createUrl;
+      cashierForm.reset();
+      setValue(cashierForm, "name", "");
+      setValue(cashierForm, "username", "");
+      setValue(cashierForm, "password", "");
+      if (passwordInput) passwordInput.required = true;
+    });
+  }
+
+  document.querySelectorAll("[data-edit-cashier]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (!cashierForm) return;
+      var data = button.dataset;
+      cashierForm.action = data.editUrl;
+      setValue(cashierForm, "name", data.name);
+      setValue(cashierForm, "username", data.username);
+      setValue(cashierForm, "password", "");
+      if (passwordInput) passwordInput.required = false;
+    });
+  });
+
+  document.querySelectorAll("[data-delete-cashier]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (deleteForm) deleteForm.action = button.dataset.deleteUrl;
+    });
+  });
+})();
+</script>
+{% endblock %}
