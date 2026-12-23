@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ report_title }} · {{ shop_name }}</title>
+  <style>
+    @font-face {
+      font-family: "MotoShop Sans";
+      font-weight: 400;
+      font-style: normal;
+      src: url("{{ font_regular_uri }}") format("truetype");
+    }
+    @font-face {
+      font-family: "MotoShop Sans";
+      font-weight: 700;
+      font-style: normal;
+      src: url("{{ font_bold_uri }}") format("truetype");
+    }
+    @font-face {
+      font-family: "MotoShop Mono";
+      font-weight: 400;
+      font-style: normal;
+      src: url("{{ font_mono_uri }}") format("truetype");
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 17mm 14mm 19mm 14mm;
+      @bottom-left {
+        content: "MotoShop · Sales & Inventory Report";
+        font-family: "MotoShop Sans";
+        font-size: 7.5pt;
+        color: #667085;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "MotoShop Sans";
+        font-size: 7.5pt;
+        color: #667085;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "MotoShop Sans", "Noto Sans", sans-serif;
+      font-size: 9pt;
+      line-height: 1.42;
+      color: #1f2937;
+      background: #ffffff;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 15pt; line-height: 1.2; color: #111827; }
+    h2 { font-size: 11.5pt; line-height: 1.25; color: #111827; }
+    .brand {
+      font-size: 10pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ea580c;
+    }
+    .eyebrow {
+      font-size: 7.5pt;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #667085;
+    }
+    .muted { color: #667085; }
+    .small { font-size: 8pt; line-height: 1.35; }
+    .strong { font-weight: 700; color: #111827; }
+    .mono { font-family: "MotoShop Mono", monospace; font-size: 8pt; }
+    .nowrap { white-space: nowrap; }
+
+    .report-head {
+      width: 100%;
+      border-bottom: 2px solid #ea580c;
+      padding-bottom: 8pt;
+      margin-bottom: 10pt;
+    }
+    .report-head table { width: 100%; border-collapse: collapse; }
+    .report-head td { vertical-align: top; padding: 0; }
+    .report-head .right { text-align: right; }
+    .report-head h1 { margin-top: 2pt; }
+    .report-head .right h2 { margin-top: 2pt; }
+    .shop-meta { margin-top: 2pt; font-size: 8pt; color: #667085; }
+
+    .meta-box {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 4pt;
+      padding: 7pt 9pt;
+      margin-bottom: 12pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .meta-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .meta-table td { width: 50%; vertical-align: top; padding: 2pt 8pt 2pt 0; }
+    .meta-label {
+      display: block;
+      font-size: 7pt;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #667085;
+    }
+    .meta-value { display: block; margin-top: 1pt; font-size: 8.6pt; font-weight: 600; color: #111827; }
+
+    .section { margin-top: 13pt; }
+    .section-kicker {
+      font-size: 7.5pt;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: #ea580c;
+      margin-bottom: 2pt;
+    }
+    .section-heading {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4pt;
+      margin-bottom: 7pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .section-heading .subtitle { margin-top: 2pt; font-size: 8pt; color: #667085; }
+
+    .kpi-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 4pt 0;
+      table-layout: fixed;
+      margin: 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kpi-table td {
+      border: 1px solid #e2e8f0;
+      border-top: 2px solid #ea580c;
+      border-radius: 4pt;
+      background: #ffffff;
+      padding: 7pt 8pt;
+      vertical-align: top;
+    }
+    .kpi-label {
+      font-size: 7.5pt;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #667085;
+    }
+    .kpi-value {
+      margin-top: 3pt;
+      font-size: 13pt;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+    .kpi-hint { margin-top: 3pt; font-size: 7.2pt; line-height: 1.3; color: #667085; }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      border: 1px solid #e2e8f0;
+      border-radius: 4pt;
+      margin-bottom: 8pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .mini-table td { padding: 6pt 8pt; border-right: 1px solid #e2e8f0; vertical-align: top; }
+    .mini-table td:last-child { border-right: none; }
+    .mini-label { display: block; font-size: 7pt; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #667085; }
+    .mini-value { display: block; margin-top: 2pt; font-size: 10pt; font-weight: 700; color: #111827; font-variant-numeric: tabular-nums; }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      page-break-inside: auto;
+      break-inside: auto;
+    }
+    table.data-table thead { display: table-header-group; }
+    table.data-table tr { break-inside: avoid; page-break-inside: avoid; }
+    table.data-table th {
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 7.2pt;
+      font-weight: 700;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 5pt 6pt;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    table.data-table td {
+      padding: 4.5pt 6pt;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    table.data-table tbody tr:nth-child(even) td { background: #fafafa; }
+    table.data-table .num { text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; white-space: nowrap; }
+    table.data-table th.num { text-align: right; }
+    .total-row td {
+      background: #fff7ed !important;
+      border-top: 1.5px solid #fdba74;
+      border-bottom: 1.5px solid #fdba74;
+      font-weight: 700;
+      color: #111827;
+    }
+    .empty-row td {
+      text-align: center;
+      padding: 12pt 6pt;
+      color: #667085;
+      background: #f8fafc !important;
+    }
+    .empty-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 4pt;
+      padding: 12pt;
+      text-align: center;
+      color: #667085;
+      background: #f8fafc;
+    }
+    .note { margin-top: 5pt; font-size: 7.5pt; color: #667085; }
+    .bar-track {
+      height: 7pt;
+      background: #f1f5f9;
+      border-radius: 2pt;
+      overflow: hidden;
+    }
+    .bar-fill { height: 7pt; background: #fb923c; border-radius: 2pt; }
+    .bar-fill.peak { background: #1a1c21; }
+    .pill {
+      display: inline-block;
+      margin-left: 4pt;
+      padding: 0.5pt 4pt;
+      border-radius: 8pt;
+      background: #1a1c21;
+      color: #ffffff;
+      font-size: 6.5pt;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      vertical-align: middle;
+    }
+    .status {
+      display: inline-block;
+      padding: 1.5pt 5pt;
+      border-radius: 8pt;
+      font-size: 7pt;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-warning { background: #fffbeb; color: #b45309; border: 0.5pt solid #fcd34d; }
+    .status-danger { background: #fef2f2; color: #b91c1c; border: 0.5pt solid #fca5a5; }
+    .status-success { background: #ecfdf5; color: #047857; border: 0.5pt solid #6ee7b7; }
+    .footer-note {
+      margin-top: 14pt;
+      padding-top: 6pt;
+      border-top: 1px solid #e2e8f0;
+      font-size: 7.2pt;
+      color: #667085;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="report-head">
+    <table>
+      <tr>
+        <td>
+          <p class="brand">MotoShop</p>
+          <p class="eyebrow">Inventory &amp; POS · Official Report</p>
+          <h1>{{ shop_name }}</h1>
+          {% if shop_address %}<p class="shop-meta">{{ shop_address }}</p>{% endif %}
+          {% if shop_phone %}<p class="shop-meta">{{ shop_phone }}</p>{% endif %}
+        </td>
+        <td class="right">
+          <p class="eyebrow">Report</p>
+          <h2>{{ report_title }}</h2>
+          <p class="shop-meta">Generated {{ generated_at_display }}</p>
+        </td>
+      </tr>
+    </table>
+  </header>
+
+  <section class="meta-box" aria-label="Report details">
+    <table class="meta-table">
+      <tr>
+        <td>
+          <span class="meta-label">Report title</span>
+          <span class="meta-value">{{ report_title }}</span>
+        </td>
+        <td>
+          <span class="meta-label">Selected period</span>
+          <span class="meta-value">{{ period_name }} · {{ period_label }}</span>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <span class="meta-label">Date range</span>
+          <span class="meta-value">{{ date_range_label }}</span>
+        </td>
+        <td>
+          <span class="meta-label">Active filters</span>
+          <span class="meta-value">{{ active_filters_text }}</span>
+        </td>
+      </tr>
+    </table>
+  </section>
+
+  <section class="section" aria-label="Report summary">
+    <div class="section-heading">
+      <p class="section-kicker">Overview</p>
+      <h2>Report Summary</h2>
+    </div>
+    <table class="kpi-table">
+      <tr>
+        {% for stat in stats %}
+          <td>
+            <p class="kpi-label">{{ stat.label }}</p>
+            <p class="kpi-value">{{ stat.value }}</p>
+            <p class="kpi-hint">
+              {% if stat.trend %}{{ stat.trend }} compared with the previous period{% else %}No previous period data{% endif %}
+            </p>
+          </td>
+        {% endfor %}
+      </tr>
+    </table>
+  </section>
+
+  <section class="section" aria-label="Revenue trend">
+    <div class="section-heading">
+      <p class="section-kicker">Sales</p>
+      <h2>{{ revenue_chart.title }}</h2>
+      <p class="subtitle">{{ revenue_chart.subtitle }}</p>
+    </div>
+    <table class="mini-table">
+      <tr>
+        <td>
+          <span class="mini-label">Total revenue</span>
+          <span class="mini-value">{{ revenue_chart.total }}</span>
+        </td>
+        <td>
+          <span class="mini-label">Average per bucket</span>
+          <span class="mini-value">{{ revenue_chart.average }}</span>
+        </td>
+        <td>
+          <span class="mini-label">Best bucket</span>
+          <span class="mini-value">{{ revenue_chart.best }}</span>
+        </td>
+      </tr>
+    </table>
+    <table class="data-table">
+      <colgroup>
+        <col style="width: 20%">
+        <col style="width: 50%">
+        <col style="width: 30%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Period</th>
+          <th>Share of best bucket</th>
+          <th class="num">Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bar in revenue_chart.bars %}
+          <tr>
+            <td class="nowrap">{{ bar.label }}{% if bar.peak %}<span class="pill">Best</span>{% endif %}</td>
+            <td>
+              <div class="bar-track">
+                <div class="bar-fill{% if bar.peak %} peak{% endif %}" style="width: {{ bar.height }}%"></div>
+              </div>
+            </td>
+            <td class="num">{{ bar.amount }}</td>
+          </tr>
+        {% empty %}
+          <tr class="empty-row"><td colspan="3">No revenue data for the selected period.</td></tr>
+        {% endfor %}
+        <tr class="total-row">
+          <td colspan="2">Total revenue</td>
+          <td class="num">{{ revenue_chart.total }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section" aria-label="Sales by category">
+    <div class="section-heading">
+      <p class="section-kicker">Sales</p>
+      <h2>Sales by Category</h2>
+      <p class="subtitle">Where the revenue comes from</p>
+    </div>
+    <table class="data-table">
+      <colgroup>
+        <col style="width: 30%">
+        <col style="width: 38%">
+        <col style="width: 17%">
+        <col style="width: 15%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Description</th>
+          <th class="num">Revenue</th>
+          <th class="num">Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for category in category_sales %}
+          <tr>
+            <td class="strong">{{ category.name }}</td>
+            <td class="muted small">{{ category.note|default:"—" }}</td>
+            <td class="num">{{ category.amount }}</td>
+            <td class="num">{{ category.share }}</td>
+          </tr>
+        {% empty %}
+          <tr class="empty-row"><td colspan="4">No category sales data for the selected period.</td></tr>
+        {% endfor %}
+        <tr class="total-row">
+          <td colspan="2">Total for the period</td>
+          <td class="num">{{ revenue_chart.total }}</td>
+          <td class="num"></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section" aria-label="Top selling products">
+    <div class="section-heading">
+      <p class="section-kicker">Sales</p>
+      <h2>Top Selling Products</h2>
+      <p class="subtitle">Ranked by units sold in the selected period</p>
+    </div>
+    {% if top_products.rows %}
+      <table class="data-table products-table">
+        <colgroup>
+          <col style="width: 8%">
+          <col style="width: 37%">
+          <col style="width: 21%">
+          <col style="width: 12%">
+          <col style="width: 22%">
+        </colgroup>
+        <thead>
+          <tr>
+            {% for column in top_products.columns %}
+              <th class="{% if column.align == 'right' %}num{% endif %}">{{ column.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in top_products.rows %}
+            <tr>
+              {% for cell in row.cells %}
+                <td class="{% if forloop.counter == 1 %}mono muted{% elif forloop.counter == 2 %}strong{% endif %}{% if cell.align == 'right' %} num{% endif %}">{{ cell.text }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-box">{{ top_products.empty_message }}</p>
+    {% endif %}
+  </section>
+
+  <section class="section" aria-label="Low stock report">
+    <div class="section-heading">
+      <p class="section-kicker">Inventory</p>
+      <h2>Low Stock Report</h2>
+      <p class="subtitle">Items at or below their reorder level · {{ low_stock_items|length }} item{{ low_stock_items|length|pluralize }} shown</p>
+    </div>
+    {% if low_stock_items %}
+      <table class="data-table">
+        <colgroup>
+          <col style="width: 38%">
+          <col style="width: 17%">
+          <col style="width: 29%">
+          <col style="width: 16%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>SKU</th>
+            <th>Stock</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in low_stock_items %}
+            <tr>
+              <td class="strong">{{ item.name }}</td>
+              <td class="mono">{{ item.sku }}</td>
+              <td>{{ item.stock_text }}</td>
+              <td><span class="status status-{{ item.status_variant }}">{{ item.status_label }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty-box">All active products are above their reorder level.</p>
+    {% endif %}
+  </section>
+
+  <p class="footer-note">
+    Generated locally by MotoShop v{{ APP_VERSION }} from the local SQLite database.
+    This report works without an internet connection.
+  </p>
+</body>
+</html>

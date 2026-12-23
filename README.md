@@ -1,289 +1,282 @@
 # MotoShop — Offline Motorcycle Shop Inventory & POS
 
 Single-computer, fully offline inventory and cashier system for a motorcycle parts shop.
-Built with **Django + SQLite + Django Templates + Tailwind CSS + vanilla JavaScript**.
+Built with **Django 6.1.4 + SQLite + Django Templates + Tailwind CSS + vanilla JavaScript**.
 
-> **Status: working local application (v1.0.0).**
-> Inventory, stock adjustments, Cashier / POS, Sales History, receipts, Reports,
-> Dashboard and Shop Settings all use the local SQLite database. Sales are saved in one
-> atomic step, stock is checked before deduction, and old receipts keep their prices.
-> See §9 for the desktop launcher.
+- Client instructions: **[README.txt](README.txt)**
+- Distribution uses a bundled Python runtime and Waitress; no system Python, Node.js, internet, XAMPP, Docker or PostgreSQL is needed on the shop computer.
 
 ---
 
-## 1. What is in the box
-
-| Area | State |
-| --- | --- |
-| Six modules: Dashboard, Inventory, Cashier / POS, Sales History, Reports, Settings | Routed, rendered, styled |
-| Global layout (`base.html`), dark sidebar, sticky topbar, footer | Done |
-| Reusable components: stat cards, status badges, buttons, form fields, modals, tables, pagination, empty state, toast | Done |
-| Local Tailwind CSS build (v4, CSS-first theme) | Done, compiled to `static/css/output.css` |
-| Vanilla JS: off-canvas sidebar, accessible modals, toasts, preview form hooks, POS category chips | Done |
-| Icon set: 62 official Lucide SVG files in `static/icons/`, inlined by `{% icon %}` (no icon font, no sprite request) | Done |
-| Automated tests (`manage.py test`) | 129 tests, passing |
-| Models, business logic, real DB queries, checkout, stock movements, exports, printing | Done |
-| One-click desktop launcher | `launch_motoshop.bat` — see §9 |
-
-Everything is served from the local machine: **no CDN, no external fonts, no external
-APIs, no JS framework, no Node server, no REST API, no build step at runtime.**
-
----
-
-## 2. Stack
-
-| Layer | Choice |
-| --- | --- |
-| Backend | Python 3.14 (tested with 3.14.8), Django 6.1.4 (MVT) |
-| Database | SQLite at `database/db.sqlite3` (local file) |
-| Templates | Django Templates (server-rendered HTML, template inheritance) |
-| Styling | Tailwind CSS 4.3 (`@tailwindcss/cli`), compiled locally to one static file |
-| Interactivity | Vanilla JavaScript (`static/js/main.js`, no dependencies) |
-| Icons | 62 official Lucide SVG files in `static/icons/` (`lucide-static` v1.95.0, ISC / Feather MIT — see `THIRD_PARTY_NOTICES.md`), inlined by the `{% icon %}` tag |
-| Fonts | Local system font stack (`Segoe UI`, `ui-sans-serif`, fallbacks) |
-| Node.js | Build-time only, needed **only** when you change CSS or Tailwind classes |
-
----
-
-## 3. Requirements
-
-- **Python 3.12+** (project venv and Django 6.1.4 are already installed in `venv/` on this machine).
-- **Node.js 20+** and npm — only to rebuild Tailwind CSS. Not needed to run the app.
-- Windows, macOS or Linux. All commands below show Windows PowerShell (the project's
-  primary target); macOS/Linux users replace `.\venv\Scripts\python.exe` with `venv/bin/python`.
-- No internet connection is required after installation.
-
----
-
-## 4. Quick start
-
-Run everything from the repository root (`C:\Users\Dri\Documents\Motoshop`).
-
-```powershell
-# 1) Python dependencies (reuse the existing venv)
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# 2) CSS toolchain (only needed if you change templates / Tailwind classes)
-npm install
-
-# 3) Compile Tailwind locally -> static/css/output.css
-npm run build:css
-
-# 4) Create/upgrade the local SQLite database (built-in Django tables only so far)
-.\venv\Scripts\python.exe manage.py migrate
-
-# 5) Start the development server
-.\venv\Scripts\python.exe manage.py runserver
-```
-
-Open <http://127.0.0.1:8000/> in a browser.
-
-| Page | URL |
-| --- | --- |
-| Dashboard | `/` |
-| Inventory | `/inventory/` |
-| Cashier / POS | `/cashier/` |
-| Sales History | `/sales/` |
-| Reports | `/reports/` |
-| Settings | `/settings/` |
-| Django admin | `/admin/` |
-
-> `static/css/output.css` is committed, so steps 2–3 are **not** required just to look at
-> the pages. Run them after editing any template, `static/css/input.css` or JS class names.
-
-### Fresh machine (no `venv` yet)
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-npm install
-npm run build:css
-python manage.py migrate
-python manage.py runserver
-```
-
-(`pip` is not on the global PATH on this machine — always go through `.\venv\Scripts\python.exe -m pip`.)
-
----
-
-## 5. npm scripts
-
-| Script | What it does |
-| --- | --- |
-| `npm run build:css` | Compiles `static/css/input.css` → `static/css/output.css` (minified). Run after changing templates/classes. |
-| `npm run watch:css` | Same build in watch mode while developing. Stop with `Ctrl+C`. |
-
-Tailwind v4 scans `templates/`, `apps/` and `static/js/` (declared with `@source` in
-`input.css`). **Class names that Tailwind should generate must appear as literal text in
-templates/CSS/Python class attributes** — never build them dynamically in JavaScript.
-
----
-
-## 6. Environment variables (all optional)
-
-Settings live in `config/settings.py` and have safe local defaults.
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `DJANGO_SECRET_KEY` | dev-only key | **Set before packaging/distributing.** |
-| `DJANGO_DEBUG` | `True` | `0`/`false` disables debug mode. |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1],testserver` | Comma-separated host list. |
-| `DJANGO_TIME_ZONE` | `UTC` | e.g. `Asia/Manila` so "today's sales" matches the shop's clock later. |
-
----
-
-## 7. Project structure
+## 1. Project layout
 
 ```text
 Motoshop/
-├── manage.py
-├── requirements.txt              # Django==6.1.4 (keep minimal — offline runtime)
-├── package.json / package-lock.json  # Tailwind CLI devDependencies + scripts (build-only)
-├── README.md
-├── .gitignore
-├── config/
-│   ├── settings.py               # apps, SQLite path, static dirs, env overrides
-│   ├── urls.py                   # "/" + /inventory/ /cashier/ /sales/ /reports/ /settings/ /admin/
-│   ├── asgi.py, wsgi.py
-├── apps/
-│   ├── core/                     # shared presentation helpers (no models, no business logic)
-│   │   ├── templatetags/ui_tags.py   # {% icon %} tag (inlines static/icons/<name>.svg)
-│   │   └── tests.py              # 5 smoke tests (routing, layout, local assets)
-│   ├── dashboard/                # views.py: SAMPLE_* context  | templates/dashboard/index.html
-│   ├── inventory/                # product list, add/edit/delete & stock modals
-│   │   └── templates/inventory/partials/{product_form,stock_form}.html
-│   ├── cashier/                  # POS layout, product cards, current-sale cart
-│   ├── sales/                    # history table + receipt preview modal
-│   │   └── templates/sales/partials/receipt_preview.html
-│   ├── reports/                  # period filter, charts, top products, low stock
-│   └── shop_settings/            # /settings/ (named "shop_settings" to avoid clashing with django.conf.settings)
-├── templates/
-│   ├── base.html                 # layout: sidebar + topbar + main + footer + toast container
-│   ├── components/
-│   │   ├── sidebar.html          # dark charcoal navigation, active state from resolver namespace
-│   │   ├── topbar.html           # page title/subtitle, date, New Sale, bell, account chip
-│   │   ├── stat_card.html        # KPI card (label, value, icon, tone, trend, hint)
-│   │   ├── status_badge.html     # success | warning | danger | info | brand | neutral
-│   │   ├── button.html           # link/button, variants & sizes, icons, data-* pass-through
-│   │   ├── form_field.html       # static-mode inputs/selects/textareas + BoundField mode
-│   │   ├── modal.html            # accessible dialog (message or body_template, footer actions)
-│   │   ├── table.html            # generic data table from columns/rows structures
-│   │   ├── pagination.html       # summary + page links
-│   │   └── empty_state.html
-│   └── pages/                    # reserved for shared, non-module pages (.gitkeep)
-├── static/
-│   ├── css/input.css             # Tailwind source: @theme tokens + @layer components
-│   ├── css/output.css            # compiled stylesheet (committed — do not edit by hand)
-│   ├── js/main.js                # sidebar, modals, toasts, preview hooks, POS chips
-│   ├── images/{favicon.svg,logo-mark.svg}
-│   ├── icons/                    # 62 Lucide SVG icons (activity.svg … x.svg), README.md, LICENSE-lucide.txt
-│   ├── fonts/                    # reserved for future local fonts (.gitkeep)
-├── theme/                        # design reference / exports (.gitkeep)
-├── database/                     # .gitkeep; db.sqlite3 is created by `migrate` and gitignored
-└── docs/
-    ├── FRONTEND_GUIDE.md         # design system, components, JS hooks, how to add pages
-    └── BACKEND_INTEGRATION.md    # URL map, context contracts, form/field rules, data shapes
+├── launch_motoshop.bat        # client start (uses runtime\Python\python.exe first)
+├── restore_backup.bat         # client restore tool
+├── update_motoshop.bat        # client update tool
+├── launcher.py                # startup, single-instance, health check, restore, update
+├── README.txt                 # client manual (not for developers)
+├── DEVELOPMENT                # dev-checkout marker only (excluded from releases)
+├── app/                       # Django application (replaceable on update)
+│   ├── manage.py
+│   ├── serve.py               # Waitress entry point (127.0.0.1 only)
+│   ├── requirements.txt       # exact runtime versions
+│   ├── config/                # settings.py, urls.py, wsgi.py, asgi.py
+│   ├── apps/
+│   │   ├── core/              # storage.py, instance_lock.py, updater.py, health view, tests
+│   │   ├── dashboard/
+│   │   ├── inventory/
+│   │   ├── cashier/
+│   │   ├── sales/
+│   │   ├── reports/
+│   │   └── shop_settings/
+│   ├── templates/             # global layout, components, 404.html, 500.html
+│   └── static/                # input.css, output.css, main.js, icons, images
+├── runtime/                   # generated by scripts/build_runtime.ps1 (gitignored)
+│   └── Python/                # official Python embeddable + installed packages
+├── data/                      # permanent business data (gitignored, never in releases)
+│   ├── db.sqlite3
+│   ├── backups/
+│   ├── logs/
+│   └── secret_key.txt
+├── scripts/
+│   ├── build_runtime.ps1      # developer: download Python embeddable + pip install --target
+│   └── build_release.ps1      # developer: tests, collectstatic, clean dist + ZIP
+├── dist/                      # generated release output (gitignored)
+├── database/                  # old dev database location (kept for safe one-time migration)
+├── docs/, theme/              # developer documentation and design reference
+└── package.json               # Tailwind CLI build only (not a runtime dependency)
 ```
 
----
-
-## 8. How the placeholder works (and how to spot it)
-
-- Each app's `views.py` contains clearly marked `SAMPLE_*` constants and sample option
-  lists. Replace those with real context from models/services — the templates stay as they are.
-- Cards fed by sample data carry a small **"Sample data"** chip; the footer says
-  *"Frontend preview — sample data only, no database records yet."*
-- Filters (`q`, `category`, `status`, `period`) are plain **GET forms**. Views echo the
-  query string back as form state only — no filtering happens yet.
-- Preview-only interactions are marked with data attributes handled by `static/js/main.js`:
-
-  | Attribute | Behaviour today | Backend action |
-  | --- | --- | --- |
-  | `data-demo-form` on a `<form>` | Blocks submit, closes the modal, shows an info toast (`data-demo-message`) | Remove the attribute, set `action`/`method`, render a real Django form |
-  | `data-demo-toast="…"` on a button | Shows an info toast | Replace with a real link/button/form |
-  | `data-modal-open` / `data-modal-close` | Opens/closes modal dialogs | Keep — behaviour stays useful |
-  | `data-category-filter` / `data-product-category` | Client-side preview filter of POS cards | Replace with server-side filtering or keep as progressive enhancement |
-
-- Sample numbers are intentionally consistent across pages (e.g. `TX-2026-0086` =
-  5 items = `$83.48`; the POS cart totals `$156.98`). They are **illustrations only**.
+The developer repository and the client release have the same root layout: `app/`,
+`runtime/` and `data/` are siblings. That keeps all paths identical in both.
 
 ---
 
-## 9. Desktop launcher
+## 2. Development workflow
 
-Double-click `launch_motoshop.bat` (or make a desktop shortcut to it). It:
-
-1. Runs `manage.py migrate --noinput` so the local database is up to date.
-2. Starts `manage.py runserver 127.0.0.1:<port> --noreload` using `venv` Python when found.
-3. Waits until the port answers, then opens the system browser at `http://127.0.0.1:8000/`.
-
-Keep the launcher window open while the shop is in use. Press `Ctrl+C` to stop the server.
-The default timezone is `Asia/Manila` (override with `DJANGO_TIME_ZONE`). No internet
-connection is needed.
-
----
-
-## 10. Tests
+Run Django commands from the `app/` folder:
 
 ```powershell
-.\venv\Scripts\python.exe manage.py check
-.\venv\Scripts\python.exe manage.py test
+cd app
+python manage.py check
+python manage.py test
+python manage.py runserver 127.0.0.1:8000   # set DJANGO_DEBUG=1 to serve source static files
 ```
 
-The suite covers routing, assets and icons, product validation and CRUD, stock
-adjustments, low-stock boundaries, cart behaviour, checkout success and rejection,
-database rollback, price history, sales history filters/receipts/CSV export, reports,
-dashboard figures, settings save and database backup, and the launcher helpers.
+Or with the built bundled runtime:
+
+```powershell
+cd app
+..\runtime\Python\python.exe manage.py test
+```
+
+CSS is already compiled to `app/static/css/output.css`. Only if you change templates or
+Tailwind classes:
+
+```powershell
+npm install          # once
+npm run build:css    # input.css -> app/static/css/output.css
+```
+
+There is no Node.js requirement at runtime.
+
+### First-time dev setup
+
+```powershell
+# Use Python 3.13.x with internet, from the repository root
+python -m pip install -r app\requirements.txt
+powershell -ExecutionPolicy Bypass -File scripts\build_runtime.ps1
+cd app
+python manage.py migrate
+python manage.py test
+```
+
+`python manage.py migrate_legacy_database` safely copies an old `database/db.sqlite3`
+into `data/db.sqlite3` (validates the copy, never overwrites an existing data database,
+and keeps the original). The launcher runs the same step before migrations.
 
 ---
 
-## 11. Who works on what
+## 3. Environment variables
 
-### Frontend developer
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MOTOSHOP_DATA_DIR` | `<root>/data` | Moves the whole data folder (DB, backups, logs, secret key). |
+| `DJANGO_DEBUG` | `0` (off) | Set `1` for development. Production stays `False`. |
+| `DJANGO_SECRET_KEY` | key in `data/secret_key.txt` | Override only for tests/deployment. The launcher never logs it. |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1],testserver` | Local hosts only. |
+| `DJANGO_TIME_ZONE` | `Asia/Manila` | Shop local time for "today" reports. |
 
-| File / folder | Why |
+On first start `data/secret_key.txt` is generated with `secrets.token_urlsafe(64)` and
+reused on every later start and update. It is never committed or copied into releases.
+
+---
+
+## 4. Localhost security settings (`check --deploy`)
+
+`python manage.py check --deploy` reports four warnings by design:
+
+| Warning | Why it stays |
 | --- | --- |
-| `templates/base.html`, `templates/components/*` | Layout and reusable components |
-| `apps/<module>/templates/<module>/**` | Page markup, modals, partials |
-| `static/css/input.css` (+ rebuild `static/css/output.css`) | Theme tokens and component classes |
-| `static/js/main.js` | Sidebar, modals, toasts, progressive enhancements |
-| `static/icons/` | Icon library — one SVG file per icon (`<name>.svg`); add or replace files here, use them with `{% icon "<name>" "h-5 w-5" %}` |
-| `static/images/`, `static/fonts/` | Local visual assets |
-| `apps/core/templatetags/ui_tags.py` | `{% icon %}` tag that inlines files from `static/icons/` |
-| `theme/` | Design reference |
-| `docs/FRONTEND_GUIDE.md` | Conventions and recipes |
+| `security.W004` (HSTS) | HSTS applies to HTTPS sites; MotoShop is `http://127.0.0.1`. |
+| `security.W008` (SSL redirect) | An HTTPS redirect would break the local HTTP application. |
+| `security.W012` (secure session cookie) | A secure-only cookie would not be sent over local HTTP. |
+| `security.W016` (secure CSRF cookie) | Same reason: local HTTP only. |
 
-### Backend developer
-
-| File / folder | Why |
-| --- | --- |
-| `config/settings.py`, `config/urls.py` | Settings, installed apps, root URL map |
-| `apps/<module>/models.py`, `migrations/`, `services.py`, `forms.py`, `admin.py` (to be created) | Data model and business rules |
-| `apps/<module>/views.py` | Replace `SAMPLE_*` with real querysets/context; handle POST |
-| `apps/<module>/urls.py` | Module routes (create/edit/adjust/checkout/receipt/export…) |
-| `apps/inventory/templates/inventory/partials/*`, `apps/sales/templates/sales/partials/receipt_preview.html`, `apps/shop_settings/templates/shop_settings/index.html` | Remove `data-demo-form` / demo toasts and wire real forms (coordinate with frontend on markup) |
-| `apps/core/tests.py` + new tests | Update/expand tests once real data replaces sample data |
-| `database/`, `requirements.txt` | SQLite file, runtime dependencies |
-| `docs/BACKEND_INTEGRATION.md` | Contracts for every context variable and endpoint |
+The unsafe defaults from the old audit are fixed: `DEBUG=False`, a generated secret key,
+and no hardcoded development key. HTTPS/cookie warnings are not suppressed. The server
+binds to `127.0.0.1` only and is not exposed to the local network.
 
 ---
 
-## 12. Documentation
+## 5. Production server and static files
 
-- **[docs/FRONTEND_GUIDE.md](docs/FRONTEND_GUIDE.md)** — design tokens, component
-  parameters with copy-paste examples, JS hooks, how to add a page, Tailwind workflow.
-- **[docs/BACKEND_INTEGRATION.md](docs/BACKEND_INTEGRATION.md)** — URL map, exact template
-  context contracts, GET/POST parameters, validation rules, data shapes for product
-  listing/creation/editing, stock adjustments, product search, cart, checkout, transaction
-  history, dashboard statistics, reports and settings.
+- Server: **Waitress** (`app/serve.py`, host fixed to `127.0.0.1`, 8 threads).
+- Static files: **WhiteNoise** middleware with `CompressedStaticFilesStorage`.
+- `scripts/build_release.ps1` runs `collectstatic` into `app/staticfiles/`, which is
+  included in the release. With `DEBUG=False`, `/static/css/output.css`,
+  `/static/js/main.js`, local icons and the favicon return HTTP 200.
+- Health endpoint: `/health/` returns `MotoShop <version>` with `no-cache` headers. The
+  launcher uses it to prove MotoShop is the app on that port.
+- No CDN, web fonts, external images or external APIs are used.
 
 ---
 
-## 13. Not implemented yet (on purpose)
+## 6. Launcher behavior (`launch_motoshop.bat` -> `launcher.py`)
 
-- Models/migrations for products, categories, stock movements, sales, settings.
-- Cart logic, price/tax/discount calculation, stock deduction, payment, refunds.
-- Receipt persistence, printing, CSV export, database backup.
-- Staff accounts/roles, authentication on shop pages.
-- Desktop launcher / packaging.
+1. `launch_motoshop.bat` chooses Python in this order:
+   `runtime\Python\python.exe` -> dev venv -> system Python only when the `DEVELOPMENT`
+   file exists. A client package with a missing runtime shows a clear "package is
+   incomplete" error and does not fall back to system Python.
+2. Launcher creates `data/`, `data/backups/`, `data/logs/`, loads/creates
+   `data/secret_key.txt`, and sets production environment variables.
+3. It verifies Django, Waitress, WhiteNoise, SQLite and tzdata imports.
+4. It safely migrates an old `database/db.sqlite3` once (never overwrites existing data).
+5. It runs `manage.py migrate --noinput`; any failure stops startup and is logged.
+6. Single instance: a Windows named mutex (`Local\MotoShopPortableInstance-...`) blocks
+   concurrent launch, migrations and update. An existing responsive MotoShop opens in the
+   browser instead of starting a second server.
+7. Port 8000 is checked; an occupied port with an unrelated program is skipped for the
+   next free port (8000–8020). A port answering `/health/` as MotoShop is reported as
+   already running. The browser always opens the actual selected port.
+8. Waitress starts on `127.0.0.1:<port>`; the launcher polls `/health/` over HTTP and
+   waits for `MotoShop` before opening the browser.
+9. Logs: `data/logs/launcher.log`, `data/logs/server.log`, `data/logs/motoshop.log`.
+10. Shutdown: Ctrl+C or closing the console stops the server; a Windows Job Object
+    (`KILL_ON_JOB_CLOSE`) kills the child if the launcher is closed abruptly. Remaining
+    limitation: if antivirus or Task Manager kills the process in an unusual way, check
+    Task Manager for a leftover `python.exe` from `runtime\Python`.
+
+Other modes (all use the same single-instance lock and require MotoShop to be closed):
+
+- `restore_backup.bat` -> `launcher.py --restore`: lists backups, asks for a number and
+  `YES`, creates a verified `pre-restore-...` safety backup, validates the chosen backup,
+  restores atomically, verifies.
+- `update_motoshop.bat` -> `launcher.py --update update`: applies an update package.
+
+---
+
+## 7. Backup, restore and update safety
+
+Backups live in `data/backups/` (or `MOTOSHOP_DATA_DIR/backups`). Names are
+`motoshop-YYYYMMDD-HHMMSS-<8 hex>.sqlite3`; SQLite's backup API is used so copies are
+consistent. Every new backup is checked with `PRAGMA integrity_check` and the required
+MotoShop table list before it is renamed into place. The newest 30 `motoshop-*` backups
+are kept; safety backups (`pre-restore-*`, `pre-update-*`, `pre-rollback-*`) are separate.
+
+Restore paths:
+
+- Settings page: **Back Up Database** button (shows data/backups path in the UI).
+- `restore_backup.bat` (interactive, for shop staff).
+- `manage.py restore_db <backup> --yes` (requires MotoShop closed, checked via the mutex).
+- `apps.core.storage.restore_database()` used by tests, tools and the updater.
+
+Restore order: validate selected backup -> make verified safety backup of current DB ->
+build verified staging copy -> atomic replace -> verify restored DB. On any failure the
+current database is kept (and the safety backup is not deleted).
+
+Update package (`dist/MotoShop-Update-v<version>.zip`):
+
+```text
+update/
+  app/       new application code
+  runtime/   new bundled runtime (optional in a custom update)
+```
+
+`update_motoshop.bat` (extracted into the MotoShop folder) runs `launcher.py --update`:
+
+1. Refuse if MotoShop is running.
+2. Validate package and create verified `pre-update-...` backup; on backup failure the
+   update stops before touching code.
+3. Copy new `app/` (and `runtime/` if present) beside the current ones, swap them in,
+   keeping `app.previous-<stamp>` / `runtime.previous-<stamp>`.
+4. Run migrations with the new app/runtime. Failure -> put previous app/runtime back and
+   restore the pre-update backup (a `pre-rollback-...` backup is made first).
+5. Start the new app on a temporary local port and check `/health/`. Failure -> rollback.
+6. On success keep the newest previous release and the pre-update backup.
+
+`data/` is never replaced or deleted by an update. `dist/MotoShop/` fresh installs start
+with an empty `data/`; on first launch migrations create the database.
+
+---
+
+## 8. Building a release
+
+Developer commands from the repository root (internet needed only for first runtime build):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build_runtime.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1            # full release
+powershell -ExecutionPolicy Bypass -File scripts\build_release.ps1 -Update    # + update ZIP
+```
+
+Outputs:
+
+```text
+dist/MotoShop/                         clean client folder
+dist/MotoShop-v1.0.0-win64.zip         ZIP to send to the client
+dist/MotoShop-Update-v1.0.0.zip        update ZIP (requires -Update)
+```
+
+The release build runs Django checks, migration check and the full test suite, then
+`collectstatic`, copies only `app/`, `runtime/`, root launcher files and `README.txt`,
+creates empty `data/backups` and `data/logs`, verifies no development files or databases
+leaked in, and zips the folder. Excluded: `.git`, `.github`, `.freebuff`, `__pycache__`,
+tests, virtual environments, `node_modules`, `database/`, `DEVELOPMENT`, sample data,
+`data/db.sqlite3`, `data/secret_key.txt`.
+
+Bundled runtime details: official Python 3.13.15 embeddable ZIP (`--target` packages, no
+copied developer venv). `._pth` adds `Lib\site-packages`, `..\..\app`, and `import site`.
+`scripts/build_runtime.ps1` verifies imports, SQLite, and that `sys.prefix` is the bundled
+folder. Runtime dependencies (exact): Django 6.1.4, waitress 3.0.2, whitenoise 6.12.0,
+asgiref 3.14.0, sqlparse 0.6.1, tzdata 2026.6.
+
+---
+
+## 9. Tests
+
+```powershell
+cd app
+python manage.py test
+```
+
+The suite (179 tests) covers existing shop behavior plus deployment: data-folder paths and
+env override, secret key persistence, SQLite validation, backup collision names and
+retention, restore success and failure preservation, legacy database copy, updater
+success/rollback/runtime replacement, batch and Python selection, ports/health readiness,
+single instance lock, restore tool, production settings and WhiteNoise static serving with
+`DEBUG=False`.
+
+---
+
+## 10. Known limitations / manual verification
+
+- A clean Windows 10/11 x64 test with **no system Python, no Node.js and no internet** on
+  a standard user account has **NOT been performed** in this environment. The release was
+  verified from a copied folder on the development machine using the bundled runtime.
+- `check --deploy` still reports the four intentional local-HTTP warnings listed in §4.
+- Application server is Waitress bound to `127.0.0.1`; do not change the host to expose it
+  to a network.
+- Tailwind rebuild requires Node.js on the developer machine only (`npm run build:css`).

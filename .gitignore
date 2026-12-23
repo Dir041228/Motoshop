@@ -5,21 +5,34 @@ __pycache__/
 .venv/
 venv/
 env/
+app/venv/
+app/.venv/
 
 # Environment variables
 .env
 .env.*
 
-# Local SQLite database (created by `manage.py migrate`)
+# Local SQLite databases and backups (runtime data, never committed)
 database/*.sqlite3
 database/*.sqlite3-journal
 database/*.sqlite3-wal
 database/*.sqlite3-
 database/backups/
 db.sqlite3
+data/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 
-# Django collected static files (created by `collectstatic` for packaging)
+# Django collected static files (created for packaging)
 staticfiles/
+app/staticfiles/
+
+# Bundled runtime, build cache and release output
+runtime/
+build/
+dist/
 
 # Tailwind / Node build tooling
 node_modules/

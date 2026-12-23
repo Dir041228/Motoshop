@@ -1,0 +1,5 @@
+Development checkout marker.
+This file is present only in the developer repository.
+It is excluded from the client release package (dist/MotoShop).
+The batch files use it to allow the developer's local Python when the
+bundled runtime (runtime\Python\python.exe) has not been built yet.
