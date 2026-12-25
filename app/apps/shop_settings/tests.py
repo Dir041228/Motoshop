@@ -55,7 +55,6 @@ class SettingsViewTests(TestCase):
 
     def payload(self, **overrides):
         data = {
-            "low_stock_threshold": "5",
             "page_size": "10",
         }
         data.update(overrides)
@@ -72,12 +71,14 @@ class SettingsViewTests(TestCase):
     def test_save_updates_settings_and_redirects(self):
         response = self.client.post(
             reverse("settings:save"),
-            self.payload(low_stock_threshold="7", page_size="25"),
+            self.payload(page_size="25"),
         )
         self.assertEqual(response.status_code, 302)
         row = ShopSettings.load()
-        self.assertEqual(row.low_stock_threshold, 7)
         self.assertEqual(row.page_size, 25)
+        self.assertNotContains(
+            self.client.get(reverse("settings:index")), "low-stock threshold"
+        )
         page = self.client.get(reverse("settings:index"))
         self.assertContains(page, "Inventory Preferences")
 

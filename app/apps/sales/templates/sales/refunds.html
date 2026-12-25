@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load ui_tags %}
+
+{% block title %}Refunds{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  {# Refund summary #}
+  <section aria-label="Refund summary" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    {% for stat in stats %}
+      {% include "components/stat_card.html" with label=stat.label value=stat.value icon=stat.icon tone=stat.tone trend=stat.trend trend_direction=stat.trend_direction hint=stat.hint only %}
+    {% endfor %}
+  </section>
+
+  {# Refund records #}
+  <section class="card" aria-labelledby="refunds-title">
+    <div class="card-header">
+      <div>
+        <h2 id="refunds-title" class="card-title">Refund Records</h2>
+        <p class="card-subtitle">Find the customer's purchase, record the reason and keep it on file</p>
+      </div>
+    </div>
+
+    {# Filter toolbar — plain GET form #}
+    <form method="get" action="{% url 'sales:refunds' %}"
+          class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-6 py-4 lg:flex-row lg:items-end"
+          role="search">
+      <div class="w-full lg:max-w-sm">
+        {% include "components/form_field.html" with name="q" label="Search transactions" type="search" icon="search" value=filters.q placeholder="Receipt number or customer…" autocomplete="off" only %}
+      </div>
+      <div class="w-full sm:w-44">
+        {% include "components/form_field.html" with name="period" label="Period" type="select" options=period_options selected_value=filters.period only %}
+      </div>
+      <div class="w-full sm:w-48">
+        {% include "components/form_field.html" with name="status" label="Status" type="select" options=status_options selected_value=filters.status only %}
+      </div>
+      <div class="flex items-center gap-2 lg:ml-auto">
+        <button type="submit" class="btn btn-dark btn-md">
+          {% icon "filter" "h-4 w-4" %}<span>Apply</span>
+        </button>
+        <a href="{% url 'sales:refunds' %}" class="btn btn-ghost btn-md">Reset</a>
+      </div>
+    </form>
+
+    {# Refund table #}
+    <div class="overflow-x-auto">
+      <table class="data-table data-table-compact">
+        <thead>
+          <tr>
+            <th scope="col">Receipt</th>
+            <th scope="col">Date &amp; Time</th>
+            <th scope="col">Customer</th>
+            <th scope="col" class="text-right">Amount</th>
+            <th scope="col">Status</th>
+            <th scope="col">Refund Details</th>
+            <th scope="col" class="text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in transactions %}
+            <tr>
+              <td>
+                <span class="font-mono text-xs font-semibold text-slate-900">{{ tx.receipt }}</span>
+              </td>
+              <td class="whitespace-nowrap text-slate-500">{{ tx.datetime }}</td>
+              <td class="whitespace-nowrap font-medium text-slate-900">{{ tx.customer }}</td>
+              <td class="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{{ tx.amount }}</td>
+              <td>
+                {% include "components/status_badge.html" with label=tx.status_label variant=tx.status_variant dot=True only %}
+              </td>
+              <td>
+                {% if tx.is_refunded %}
+                  <p class="max-w-[230px] whitespace-normal text-xs leading-snug text-rose-700">
+                    <span class="font-semibold">Reason:</span> {{ tx.refund_reason }}
+                  </p>
+                  {% if tx.refunded_at %}
+                    <p class="mt-1 max-w-[230px] whitespace-normal text-[11px] leading-snug text-slate-400">
+                      {{ tx.refunded_at }}{% if tx.refunded_by %} · {{ tx.refunded_by }}{% endif %}
+                    </p>
+                  {% endif %}
+                {% elif tx.refundable %}
+                  <span class="text-xs text-slate-400">Eligible for refund</span>
+                {% else %}
+                  <span class="text-xs text-slate-400">Not eligible</span>
+                {% endif %}
+              </td>
+              <td class="text-right">
+                {% if tx.refundable %}
+                  <button type="button"
+                          class="btn btn-danger btn-sm whitespace-nowrap"
+                          data-modal-open="{{ tx.refund_modal_id }}"
+                          aria-label="Refund {{ tx.receipt }}">
+                    {% icon "refresh-cw" "h-3.5 w-3.5" %}<span>Refund</span>
+                  </button>
+                {% else %}
+                  <a href="{{ tx.receipt_url }}"
+                     class="btn btn-secondary btn-sm whitespace-nowrap"
+                     aria-label="View receipt {{ tx.receipt }}">
+                    {% icon "eye" "h-3.5 w-3.5" %}<span>View</span>
+                  </a>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7">
+                {% include "components/empty_state.html" with icon="refresh-cw" title="No transactions found" description="Try a different period or clear the search filters." only %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "components/pagination.html" with summary=pagination.summary current=pagination.current pages=pagination.pages previous_url=pagination.previous_url next_url=pagination.next_url page_query=pagination.page_query only %}
+  </section>
+</div>
+{% endblock %}
+
+{% block modals %}
+  {# One refund reason dialog per refundable transaction row #}
+  {% for tx in transactions %}
+    {% if tx.refundable %}
+      {% include "components/modal.html" with modal_id=tx.refund_modal_id title="Refund Purchase" subtitle=tx.receipt icon="refresh-cw" tone="danger" size="md" tx=tx body_template="sales/partials/refund_form.html" hide_footer=True %}
+    {% endif %}
+  {% endfor %}
+{% endblock %}

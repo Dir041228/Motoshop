@@ -79,7 +79,6 @@
               <td class="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{{ product.price }}</td>
               <td class="whitespace-nowrap text-right">
                 <p class="font-semibold tabular-nums text-slate-900">{{ product.stock }} <span class="text-xs font-normal text-slate-500">{{ product.unit }}</span></p>
-                <p class="mt-0.5 text-xs text-slate-400">Reorder at {{ product.reorder_level }}</p>
               </td>
               <td>
                 {% include "components/status_badge.html" with label=product.status_label variant=product.status_variant dot=True only %}
@@ -96,9 +95,7 @@
                           data-sku="{{ product.sku }}"
                           data-brand="{{ product.brand }}"
                           data-category="{{ product.category_id }}"
-                          data-cost-price="{{ product.cost_price }}"
                           data-price="{{ product.raw_price }}"
-                          data-reorder="{{ product.reorder_level }}"
                           data-stock="{{ product.stock }}"
                           data-unit="{{ product.unit }}"
                           data-description="{{ product.description }}"
@@ -117,6 +114,7 @@
                           aria-label="Adjust stock for {{ product.name }}">
                     {% icon "sliders-horizontal" "h-4 w-4" %}
                   </button>
+                  {% if IS_ADMIN %}
                   <button type="button"
                           class="btn btn-ghost btn-icon-sm hover:bg-rose-50 hover:text-rose-600"
                           data-modal-open="delete-modal"
@@ -127,6 +125,7 @@
                           aria-label="Archive {{ product.name }}">
                     {% icon "trash-2" "h-4 w-4" %}
                   </button>
+                  {% endif %}
                 </div>
               </td>
             </tr>
@@ -153,9 +152,11 @@
   {# Stock adjustment #}
   {% include "components/modal.html" with modal_id="stock-modal" title="Adjust Stock" subtitle="Record a stock-in or stock-out movement." icon="sliders-horizontal" tone="brand" body_template="inventory/partials/stock_form.html" confirm_label="Save Adjustment" confirm_form="stock-form" confirm_icon="check" %}
 
-  {# Archive confirmation #}
-  {% include "components/modal.html" with modal_id="delete-modal" title="Archive Product?" message="The product will be hidden from inventory and the cashier. Past receipts keep their records." icon="trash-2" tone="danger" size="sm" confirm_label="Archive Product" confirm_variant="danger" confirm_icon="trash-2" confirm_form="delete-form" %}
-  <form id="delete-form" method="post" action="" class="hidden">{% csrf_token %}</form>
+  {# Archive confirmation (owner only) #}
+  {% if IS_ADMIN %}
+    {% include "components/modal.html" with modal_id="delete-modal" title="Archive Product?" message="The product will be hidden from inventory and the cashier. Past receipts keep their records." icon="trash-2" tone="danger" size="sm" confirm_label="Archive Product" confirm_variant="danger" confirm_icon="trash-2" confirm_form="delete-form" %}
+    <form id="delete-form" method="post" action="" class="hidden">{% csrf_token %}</form>
+  {% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -205,9 +206,7 @@
         setValue(productForm, "brand", "");
         setValue(productForm, "category", "");
         setValue(productForm, "new_category", "");
-        setValue(productForm, "cost_price", "");
         setValue(productForm, "price", "");
-        setValue(productForm, "reorder_level", "");
         setValue(productForm, "stock_quantity", "");
         setValue(productForm, "unit", "pcs");
         setValue(productForm, "new_unit", "");
@@ -227,9 +226,7 @@
       setValue(productForm, "brand", data.brand);
       setValue(productForm, "category", data.category);
       setValue(productForm, "new_category", "");
-      setValue(productForm, "cost_price", data.costPrice);
       setValue(productForm, "price", data.price);
-      setValue(productForm, "reorder_level", data.reorder);
       setValue(productForm, "stock_quantity", data.stock);
       setValue(productForm, "unit", data.unit);
       setValue(productForm, "new_unit", "");

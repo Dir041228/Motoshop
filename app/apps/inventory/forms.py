@@ -67,9 +67,7 @@ class ProductForm(forms.ModelForm):
             "sku",
             "brand",
             "category",
-            "cost_price",
             "price",
-            "reorder_level",
             "stock_quantity",
             "unit",
             "description",
@@ -79,9 +77,7 @@ class ProductForm(forms.ModelForm):
             "sku": "SKU",
             "brand": "Brand",
             "category": "Category",
-            "cost_price": "Cost price",
             "price": "Selling price",
-            "reorder_level": "Minimum stock level",
             "stock_quantity": "Available stock",
             "unit": "Unit",
             "description": "Description",
@@ -89,7 +85,6 @@ class ProductForm(forms.ModelForm):
         help_texts = {
             "sku": "Unique code used for searching and product labels.",
             "price": "Selling price must be greater than zero.",
-            "reorder_level": "Flag as low stock at or below this quantity.",
         }
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-input", "autocomplete": "off"}),
@@ -98,9 +93,7 @@ class ProductForm(forms.ModelForm):
             ),
             "brand": forms.TextInput(attrs={"class": "form-input", "autocomplete": "off"}),
             "category": forms.Select(attrs={"class": "form-select"}),
-            "cost_price": forms.NumberInput(attrs={"class": "form-input", "step": "0.01", "min": "0"}),
             "price": forms.NumberInput(attrs={"class": "form-input", "step": "0.01", "min": "0"}),
-            "reorder_level": forms.NumberInput(attrs={"class": "form-input", "step": "1", "min": "0"}),
             "stock_quantity": forms.NumberInput(attrs={"class": "form-input", "step": "1", "min": "0"}),
             "unit": forms.Select(attrs={"class": "form-select"}),
             "description": forms.Textarea(attrs={"class": "form-textarea", "rows": 3}),
@@ -133,7 +126,6 @@ class ProductForm(forms.ModelForm):
         unit_choices.append((ADD_NEW_CHOICE, "Add new unit"))
         self.fields["unit"].choices = unit_choices
 
-        self.fields["cost_price"].required = False
         self.fields["sku"].required = False
 
     def clean_sku(self):
@@ -161,9 +153,6 @@ class ProductForm(forms.ModelForm):
 
     def clean_brand(self):
         return (self.cleaned_data.get("brand") or "").strip()
-
-    def clean_cost_price(self):
-        return self.cleaned_data.get("cost_price") or 0
 
     def clean(self):
         cleaned = super().clean()

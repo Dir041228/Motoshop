@@ -19,8 +19,17 @@ class TransactionAdmin(admin.ModelAdmin):
         "status",
         "total",
         "change",
+        "refund_reason",
+        "refunded_at",
+        "refunded_by",
     )
     list_filter = ("status", "payment_method")
-    search_fields = ("receipt_number", "customer_name")
-    readonly_fields = ("receipt_number", "created_at")
+    search_fields = ("receipt_number", "customer_name", "refund_reason")
+    readonly_fields = (
+        "receipt_number",
+        "created_at",
+        "refund_reason",
+        "refunded_at",
+        "refunded_by",
+    )
     inlines = [TransactionItemInline]

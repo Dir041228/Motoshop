@@ -50,7 +50,22 @@ class PageRoutingTests(TestCase):
     def test_sidebar_links_all_modules(self):
         response = self.client.get("/")
         for url_name, expected_path, _template, _heading in self.pages:
+            if url_name == "cashier:index":
+                # POS belongs only on the cashier's dashboard, never the admin's.
+                self.assertNotContains(response, f'href="{expected_path}"')
+                continue
             self.assertContains(response, f'href="{expected_path}"')
+
+    def test_pos_only_visible_to_cashier(self):
+        login_as(self.client, "cashier")
+        self.assertContains(self.client.get("/"), 'href="/cashier/"')
+        self.assertContains(self.client.get("/sales/"), 'href="/cashier/"')
+
+        admin_client = self.client_class()
+        login_as(admin_client, "admin")
+        for url in ["/", "/inventory/", "/sales/", "/reports/", "/users/", "/settings/"]:
+            with self.subTest(url=url):
+                self.assertNotContains(admin_client.get(url), 'href="/cashier/"')
 
     def test_filter_query_strings_are_accepted(self):
         urls = [

@@ -93,3 +93,17 @@ def admin_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapper
+
+
+def cashier_required(view_func):
+    """Allow only signed-in cashier users. Others go back to the dashboard."""
+
+    @login_required
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if role_of(request.user) != ROLE_CASHIER:
+            messages.error(request, "Only the cashier can process refunds.")
+            return redirect("dashboard:index")
+        return view_func(request, *args, **kwargs)
+
+    return wrapper

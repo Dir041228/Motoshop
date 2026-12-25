@@ -83,7 +83,7 @@
 
     {# Transaction table #}
     <div class="overflow-x-auto">
-      <table class="data-table min-w-[980px]">
+      <table class="data-table data-table-compact">
         <thead>
           <tr>
             <th scope="col">Receipt</th>
@@ -106,17 +106,24 @@
               <td class="whitespace-nowrap font-medium text-slate-900">{{ tx.customer }}</td>
               <td class="whitespace-nowrap text-center text-slate-500">{{ tx.items }}</td>
               <td class="whitespace-nowrap">
-                <span class="inline-flex items-center gap-2 text-slate-600">
+                <span class="inline-flex items-center gap-1.5 text-slate-600">
                   {% icon tx.payment_icon "h-4 w-4 text-slate-400" %}{{ tx.payment }}
                 </span>
               </td>
               <td class="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{{ tx.amount }}</td>
               <td>
-                {% include "components/status_badge.html" with label=tx.status_label variant=tx.status_variant dot=True only %}
+                <div class="flex flex-col items-start gap-1">
+                  {% include "components/status_badge.html" with label=tx.status_label variant=tx.status_variant dot=True only %}
+                  {% if tx.refund_reason %}
+                    <span class="block max-w-[190px] whitespace-normal text-xs leading-snug text-rose-600" title="Refund reason: {{ tx.refund_reason }}">
+                      Reason: {{ tx.refund_reason }}
+                    </span>
+                  {% endif %}
+                </div>
               </td>
               <td class="text-right">
                 <button type="button"
-                        class="btn btn-secondary btn-sm"
+                        class="btn btn-secondary btn-sm whitespace-nowrap"
                         data-modal-open="receipt-modal-{{ tx.id }}"
                         aria-label="View receipt {{ tx.receipt }}">
                   {% icon "eye" "h-4 w-4" %}<span>View</span>

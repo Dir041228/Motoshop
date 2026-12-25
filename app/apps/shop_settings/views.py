@@ -40,7 +40,6 @@ def _shop_dict(row):
         "address": row.address,
         "currency": row.currency,
         "receipt_footer": row.receipt_footer,
-        "low_stock_threshold": row.low_stock_threshold,
         "page_size": str(row.page_size),
     }
 

@@ -1,10 +1,13 @@
 """Tests for the fixed staff accounts, login page and role split."""
 
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from .roles import ensure_fixed_users
+from .session_guard import clear_all_sessions
 from .testutils import login_as
 
 ALL_PAGES = [
@@ -62,6 +65,27 @@ class FixedAccountTests(TestCase):
         self.assertEqual(response["Location"], reverse("login"))
         self.assertEqual(self.client.get("/").status_code, 302)
 
+    def test_clearing_sessions_on_startup_logs_existing_browsers_out(self):
+        login_as(self.client, "cashier")
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+        clear_all_sessions()
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith(reverse("login") + "?next="))
+
+    def test_server_startup_clears_sessions_before_serving(self):
+        import serve
+
+        login_as(self.client, "cashier")
+        self.assertEqual(self.client.get("/").status_code, 200)
+        with mock.patch("waitress.serve") as fake_serve:
+            result = serve.main(["--host", "127.0.0.1", "--port", "8123"])
+        self.assertEqual(result, 0)
+        fake_serve.assert_called_once()
+        self.assertEqual(self.client.get("/").status_code, 302)
+
 
 class RoleAccessTests(TestCase):
     def test_anonymous_visitors_are_redirected_to_login(self):
@@ -85,6 +109,7 @@ class RoleAccessTests(TestCase):
         dashboard = self.client.get("/")
         for url in ["/inventory/", "/reports/", "/settings/", "/users/"]:
             self.assertContains(dashboard, f'href="{url}"')
+        self.assertNotContains(dashboard, 'href="/sales/refunds/"')
         self.assertContains(dashboard, "Admin")
 
     def test_cashier_sees_only_cashier_links(self):
@@ -92,22 +117,21 @@ class RoleAccessTests(TestCase):
         dashboard = self.client.get("/")
         self.assertEqual(dashboard.status_code, 200)
 
-        for url in ["/cashier/", "/sales/"]:
+        for url in ["/cashier/", "/inventory/", "/sales/", "/sales/refunds/"]:
             self.assertContains(dashboard, f'href="{url}"')
-        for url in ["/inventory/", "/reports/", "/settings/", "/users/"]:
+        for url in ["/reports/", "/settings/", "/users/"]:
             self.assertNotContains(dashboard, f'href="{url}"')
         self.assertContains(dashboard, "Cashier")
 
-    def test_cashier_can_use_dashboard_pos_and_sales_history(self):
+    def test_cashier_can_use_dashboard_pos_inventory_and_sales(self):
         login_as(self.client, "cashier")
-        for url in ["/", "/cashier/", "/sales/"]:
+        for url in ["/", "/cashier/", "/inventory/", "/sales/", "/sales/refunds/"]:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_cashier_cannot_open_admin_pages_or_actions(self):
         login_as(self.client, "cashier")
         for url in [
-            "/inventory/",
             "/reports/",
             "/reports/export/",
             "/reports/export/pdf/",
@@ -120,10 +144,7 @@ class RoleAccessTests(TestCase):
                 self.assertEqual(response["Location"], reverse("dashboard:index"))
 
         blocked_posts = [
-            "inventory:product_create",
-            "inventory:product_edit",
             "inventory:product_delete",
-            "inventory:stock_adjust",
             "settings:save",
             "settings:backup",
             "reports:export",
@@ -135,9 +156,7 @@ class RoleAccessTests(TestCase):
         for url_name in blocked_posts:
             with self.subTest(url_name=url_name):
                 args = [1] if url_name in {
-                    "inventory:product_edit",
                     "inventory:product_delete",
-                    "inventory:stock_adjust",
                     "users:edit",
                     "users:delete",
                 } else []

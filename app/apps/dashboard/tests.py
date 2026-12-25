@@ -43,23 +43,20 @@ class DashboardDataTests(TestCase):
             category=parts,
             price=Decimal("24.50"),
             stock_quantity=10,
-            reorder_level=3,
         )
         self.oil = Product.objects.create(
             name="Engine Oil 10W-40 (1L)",
             sku="OIL-2004",
             category=oils,
             price=Decimal("12.75"),
-            stock_quantity=2,
-            reorder_level=2,  # boundary low stock
+            stock_quantity=2,  # below 10: low stock
         )
         self.empty = Product.objects.create(
             name="Oil Filter – Universal",
             sku="FLT-3002",
             category=parts,
             price=Decimal("8.50"),
-            stock_quantity=0,
-            reorder_level=2,  # out of stock
+            stock_quantity=0,  # out of stock
         )
 
     def test_dashboard_shows_real_totals_and_sale(self):
@@ -95,7 +92,7 @@ class DashboardDataTests(TestCase):
         self.assertTrue(all(item["status_label"] == "Out of Stock" for item in low_items))
 
     def test_dashboard_reflects_inventory_adjustment_from_inventory_view(self):
-        # Brake is in stock (10 > 3). Reduce it to the boundary via the stock view.
+        # Brake is in stock at 10. Reduce it below 10 via the stock view.
         self.client.post(
             reverse("inventory:stock_adjust", args=[self.brake.pk]),
             {"adjustment_type": "out", "quantity": "7", "reason": "Stock count correction"},
@@ -108,10 +105,10 @@ class DashboardDataTests(TestCase):
         row = next(p for p in inventory.context["products"] if p["sku"] == "BRK-1001")
         self.assertEqual(row["status_label"], "Low Stock")
 
-        # Restock above the minimum level and check it clears everywhere.
+        # Restock to 10 or more and check it clears everywhere.
         self.client.post(
             reverse("inventory:stock_adjust", args=[self.brake.pk]),
-            {"adjustment_type": "in", "quantity": "5", "reason": "Supplier delivery"},
+            {"adjustment_type": "in", "quantity": "8", "reason": "Supplier delivery"},
         )
         dashboard = self.client.get("/")
         low_names = [item["name"] for item in dashboard.context["low_stock_items"]]
@@ -121,7 +118,7 @@ class DashboardDataTests(TestCase):
         self.assertEqual(row["status_label"], "In Stock")
 
     def test_dashboard_updates_after_sale_lowers_stock(self):
-        # Brake starts above its reorder level.
+        # Brake starts at 10, which counts as in stock.
         self.assertEqual(self.brake.stock_status, "in_stock")
         checkout(items=[(self.brake.pk, 8)], amount_tendered=Decimal("500.00"))
         self.brake.refresh_from_db()

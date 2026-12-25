@@ -256,6 +256,7 @@ New-Item -ItemType Directory -Force -Path $SitePackages | Out-Null
 $DevPython = (Get-Command python -ErrorAction Stop).Source
 $DevVersion = & $DevPython -c "import sys; print(str(sys.version_info[0]) + '.' + str(sys.version_info[1]))"
 $ExpectedMajorMinor = (($PythonVersion -split '\.')[0..1]) -join '.'
+$RuntimeAbi = "cp" + ($ExpectedMajorMinor -replace '\.', '')
 
 if ($DevVersion.Trim() -ne $ExpectedMajorMinor) {
     Write-Warning "Developer Python is $DevVersion but the bundled runtime is $PythonVersion. Binary wheels are still required."
@@ -267,6 +268,10 @@ if ($DevVersion.Trim() -ne $ExpectedMajorMinor) {
     --only-binary=:all: `
     --upgrade `
     --target $SitePackages `
+    --python-version $ExpectedMajorMinor `
+    --implementation cp `
+    --abi $RuntimeAbi `
+    --platform win_amd64 `
     -r $Requirements
 
 if ($LASTEXITCODE -ne 0) {

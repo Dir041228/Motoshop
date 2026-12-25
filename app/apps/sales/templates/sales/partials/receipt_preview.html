@@ -20,6 +20,16 @@
     <dd class="text-right">{{ receipt.customer }}</dd>
   </dl>
 
+  {% if receipt.is_refunded %}
+    <div class="my-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+      <p class="font-bold uppercase tracking-wider">Refunded</p>
+      <p class="mt-1"><span class="font-semibold">Reason:</span> {{ receipt.refund_reason }}</p>
+      {% if receipt.refunded_at %}
+        <p class="mt-1">{{ receipt.refunded_at }}{% if receipt.refunded_by %} · Refunded by {{ receipt.refunded_by }}{% endif %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
   <div class="my-4 border-t border-dashed border-slate-300" aria-hidden="true"></div>
 
   <table class="w-full text-xs">

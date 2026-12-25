@@ -10,7 +10,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import Q
 
 
 class Category(models.Model):
@@ -28,10 +28,13 @@ class Category(models.Model):
         return self.name
 
 
+LOW_STOCK_THRESHOLD = 10
+
+
 class ProductQuerySet(models.QuerySet):
     def low_stock(self):
-        """Products at or below their reorder level (includes out of stock)."""
-        return self.filter(stock_quantity__lte=F("reorder_level"))
+        """Products with fewer than 10 in stock (includes out of stock)."""
+        return self.filter(stock_quantity__lt=LOW_STOCK_THRESHOLD)
 
 
 class Product(models.Model):
@@ -46,19 +49,12 @@ class Product(models.Model):
     sku = models.CharField(max_length=40, unique=True)
     brand = models.CharField(max_length=80, blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
-    cost_price = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        default=Decimal("0.00"),
-        validators=[MinValueValidator(Decimal("0.00"))],
-    )
     price = models.DecimalField(
         max_digits=12,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
     stock_quantity = models.PositiveIntegerField(default=0)
-    reorder_level = models.PositiveIntegerField(default=0)
     unit = models.CharField(max_length=10, default=Unit.PCS)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
@@ -72,14 +68,7 @@ class Product(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(price__gt=0), name="product_price_positive"),
             models.CheckConstraint(
-                condition=Q(cost_price__gte=0), name="product_cost_price_non_negative"
-            ),
-            models.CheckConstraint(
                 condition=Q(stock_quantity__gte=0), name="product_stock_non_negative"
-            ),
-            models.CheckConstraint(
-                condition=Q(reorder_level__gte=0),
-                name="product_reorder_level_non_negative",
             ),
         ]
 
@@ -96,8 +85,8 @@ class Product(models.Model):
 
     @property
     def is_low_stock(self) -> bool:
-        """True when stock is at or below the minimum level (boundary included)."""
-        return self.stock_quantity <= self.reorder_level
+        """True when stock is below 10 (includes out of stock)."""
+        return self.stock_quantity < LOW_STOCK_THRESHOLD
 
     @property
     def stock_status(self) -> str:

@@ -44,6 +44,7 @@ class ProductionSettingsTests(SimpleTestCase):
         self.assertFalse(settings.SESSION_COOKIE_SECURE)
         self.assertFalse(settings.CSRF_COOKIE_SECURE)
         self.assertTrue(settings.SESSION_COOKIE_HTTPONLY)
+        self.assertTrue(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)
 
     def test_logging_writes_under_data_logs(self):
         handlers = settings.LOGGING["handlers"]

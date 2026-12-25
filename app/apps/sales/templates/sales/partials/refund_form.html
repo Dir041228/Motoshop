@@ -1,0 +1,39 @@
+{% load ui_tags %}
+{# Refund reason form shown inside the Refund modal on the Refunds page. #}
+<form id="{{ tx.refund_form_id }}"
+      method="post"
+      action="{% url 'sales:refund' tx.id %}"
+      class="space-y-4"
+      data-refund-form>
+  {% csrf_token %}
+
+  <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <span class="font-mono text-xs font-semibold text-slate-900">{{ tx.receipt }}</span>
+      <span class="font-semibold tabular-nums text-slate-900">{{ tx.amount }}</span>
+    </div>
+    <p class="mt-1 text-xs text-slate-500">
+      {{ tx.customer }} · {{ tx.datetime }} · {{ tx.items }}
+    </p>
+    <a href="{{ tx.receipt_url }}" target="_blank" rel="noopener"
+       class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700">
+      {% icon "eye" "h-3.5 w-3.5" %}<span>View receipt</span>
+    </a>
+  </div>
+
+  <div>
+    {% include "components/form_field.html" with name="reason" id=tx.refund_reason_id label="Reason for refund" type="textarea" rows=3 required=True maxlength=500 placeholder="e.g. Defective part, wrong item fitted, customer changed mind…" hint="The owner can see this reason in Sales History and on the receipt." only %}
+  </div>
+
+  <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">
+    <p class="font-semibold">This will mark the sale as refunded and return the items to stock.</p>
+    <p class="mt-1">This action cannot be undone.</p>
+  </div>
+
+  <div class="flex flex-col-reverse gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+    <button type="button" class="btn btn-secondary btn-md" data-modal-close>Cancel</button>
+    <button type="submit" class="btn btn-danger btn-md">
+      {% icon "refresh-cw" "h-4 w-4" %}<span>Confirm Refund</span>
+    </button>
+  </div>
+</form>

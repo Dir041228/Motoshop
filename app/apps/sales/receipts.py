@@ -19,7 +19,7 @@ PAYMENT_ICONS = {
 STATUS_DISPLAY = {
     "paid": ("Paid", "success"),
     "pending": ("Pending", "warning"),
-    "refunded": ("Refunded", "neutral"),
+    "refunded": ("Refunded", "danger"),
 }
 PERIOD_FILTER_OPTIONS = [
     {"value": "today", "label": "Today"},
@@ -76,6 +76,12 @@ def tax_percent_display(rate) -> str:
     return format((Decimal(rate) * Decimal("100")).normalize(), "f")
 
 
+def _user_display(user) -> str:
+    if not user:
+        return ""
+    return user.get_full_name() or user.get_username()
+
+
 def build_receipt_context(transaction, settings_row) -> dict:
     currency = settings_row.currency
     items = [
@@ -112,4 +118,10 @@ def build_receipt_context(transaction, settings_row) -> dict:
         "amount_tendered": format_money(transaction.amount_tendered, currency),
         "change": format_money(transaction.change, currency),
         "footer": settings_row.receipt_footer,
+        "is_refunded": transaction.status == "refunded",
+        "refund_reason": transaction.refund_reason,
+        "refunded_at": (
+            format_datetime(transaction.refunded_at) if transaction.refunded_at else ""
+        ),
+        "refunded_by": _user_display(transaction.refunded_by),
     }

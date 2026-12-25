@@ -59,6 +59,20 @@ def main(argv=None):
         print(f"MotoShop could not load its server or Django: {exc}", file=sys.stderr)
         return 1
 
+    # A fresh server start means a fresh login. Old browser cookies from a
+    # previous session can no longer be used after closing/restarting.
+    try:
+        from apps.core.session_guard import clear_all_sessions
+
+        cleared = clear_all_sessions()
+        logging.getLogger("motoshop").info(
+            "Cleared %s previous session(s) on startup.", cleared
+        )
+    except Exception as exc:  # pragma: no cover - first run before migrate
+        logging.getLogger("motoshop").warning(
+            "Could not clear previous sessions on startup: %s", exc
+        )
+
     logging.getLogger("motoshop").info(
         "Starting Waitress on http://%s:%s (threads=%s)", HOST, args.port, args.threads
     )

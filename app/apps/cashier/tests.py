@@ -23,7 +23,6 @@ class CashierTestCase(TestCase):
             category=parts,
             price=Decimal("24.50"),
             stock_quantity=10,
-            reorder_level=3,
         )
         self.oil = Product.objects.create(
             name="Engine Oil 10W-40 (1L)",
@@ -31,7 +30,6 @@ class CashierTestCase(TestCase):
             category=oils,
             price=Decimal("12.75"),
             stock_quantity=5,
-            reorder_level=2,
         )
         self.empty = Product.objects.create(
             name="Oil Filter – Universal",
@@ -39,7 +37,6 @@ class CashierTestCase(TestCase):
             category=parts,
             price=Decimal("8.50"),
             stock_quantity=0,
-            reorder_level=2,
         )
 
     def add(self, product, quantity=1, **kwargs):

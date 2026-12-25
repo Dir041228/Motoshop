@@ -6,21 +6,24 @@ import logging
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q, Sum
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.core.formatting import format_money, quantize_money
 from apps.core.pagination import build_pagination, paginate
+from apps.core.roles import cashier_required
 from apps.core.version import APP_VERSION
 from apps.reports import pdf as pdf_reports
 from apps.shop_settings.models import ShopSettings
 
 from .models import Transaction
+from .services import RefundError, refund_transaction
 from .receipts import (
     PERIOD_FILTER_OPTIONS,
     STATUS_FILTER_OPTIONS,
@@ -42,11 +45,11 @@ def _day_start(day):
     return timezone.make_aware(datetime.combine(day, time.min))
 
 
-def _parse_filters(request):
+def _parse_filters(request, default_period="today"):
     q = (request.GET.get("q") or "").strip()
-    period = (request.GET.get("period") or "today").strip()
+    period = (request.GET.get("period") or default_period).strip()
     if period not in {option["value"] for option in PERIOD_FILTER_OPTIONS}:
-        period = "today"
+        period = default_period
     status = (request.GET.get("status") or "").strip()
     if status not in {"paid", "pending", "refunded"}:
         status = ""
@@ -54,7 +57,9 @@ def _parse_filters(request):
 
 
 def _filtered_transactions(q, period, status):
-    queryset = Transaction.objects.prefetch_related("items").select_related("cashier")
+    queryset = Transaction.objects.prefetch_related("items").select_related(
+        "cashier", "refunded_by"
+    )
     today = timezone.localdate()
     if period == "today":
         queryset = queryset.filter(created_at__gte=_day_start(today))
@@ -133,9 +138,18 @@ def _transaction_row(transaction, settings_row):
     payment_label, payment_icon = payment_display(transaction)
     status_label, status_variant = status_display(transaction)
     quantity = sum(item.quantity for item in transaction.items.all())
+    refunded_by = ""
+    if transaction.refunded_by:
+        refunded_by = (
+            transaction.refunded_by.get_full_name()
+            or transaction.refunded_by.get_username()
+        )
     return {
         "id": transaction.pk,
         "modal_id": f"receipt-modal-{transaction.pk}",
+        "refund_modal_id": f"refund-modal-{transaction.pk}",
+        "refund_form_id": f"refund-form-{transaction.pk}",
+        "refund_reason_id": f"refund-reason-{transaction.pk}",
         "receipt_url": reverse("sales:receipt", args=[transaction.pk]),
         "receipt": transaction.receipt_number,
         "datetime": format_datetime(transaction.created_at),
@@ -146,6 +160,16 @@ def _transaction_row(transaction, settings_row):
         "amount": format_money(transaction.total, currency),
         "status_label": status_label,
         "status_variant": status_variant,
+        "status": transaction.status,
+        "is_refunded": transaction.status == Transaction.Status.REFUNDED,
+        "refundable": transaction.status == Transaction.Status.PAID,
+        "refund_reason": transaction.refund_reason,
+        "refunded_at": (
+            format_datetime(transaction.refunded_at)
+            if transaction.refunded_at
+            else ""
+        ),
+        "refunded_by": refunded_by,
         "receipt_context": build_receipt_context(transaction, settings_row),
     }
 
@@ -177,11 +201,109 @@ def index(request):
     return render(request, "sales/index.html", context)
 
 
+def _refund_stats(currency):
+    today = timezone.localdate()
+    start = _day_start(today)
+    end = _day_start(today + timedelta(days=1))
+    refunded = Transaction.objects.filter(status=Transaction.Status.REFUNDED)
+    today_refunds = refunded.filter(refunded_at__gte=start, refunded_at__lt=end)
+    today_total = today_refunds.aggregate(total=Sum("total"))["total"] or Decimal("0.00")
+    today_count = today_refunds.count()
+    all_total = refunded.aggregate(total=Sum("total"))["total"] or Decimal("0.00")
+    all_count = refunded.count()
+    return [
+        {
+            "label": "Refunded Today",
+            "value": format_money(today_total, currency),
+            "icon": "refresh-cw",
+            "tone": "rose",
+            "hint": "Amount returned to customers today",
+        },
+        {
+            "label": "Refunds Today",
+            "value": str(today_count),
+            "icon": "receipt-text",
+            "tone": "amber",
+            "hint": "Refunds recorded today",
+        },
+        {
+            "label": "Total Refunded",
+            "value": format_money(all_total, currency),
+            "icon": "wallet",
+            "tone": "brand",
+            "hint": "All refunded transactions on record",
+        },
+        {
+            "label": "Total Refunds",
+            "value": str(all_count),
+            "icon": "layers",
+            "tone": "sky",
+            "hint": "Refunded transactions on record",
+        },
+    ]
+
+
+@cashier_required
+def refunds(request):
+    """Cashier refund desk: find a sale, record the refund reason and review refunds."""
+    settings_row = ShopSettings.load()
+    currency = settings_row.currency
+    q, period, status = _parse_filters(request, default_period="all")
+
+    queryset = _filtered_transactions(q, period, status)
+    page_obj = paginate(queryset, request.GET.get("page"), settings_row.page_size)
+    pagination = build_pagination(page_obj, request.GET, "transactions")
+    transactions = [
+        _transaction_row(tx, settings_row) for tx in page_obj.object_list
+    ]
+    status_options = [
+        {"value": "", "label": "All statuses"},
+        {"value": "paid", "label": "Paid (refundable)"},
+        {"value": "refunded", "label": "Refunded"},
+    ]
+
+    context = {
+        "page_title": "Refunds",
+        "page_subtitle": "Refund a customer's purchase and record the reason for the owner's records.",
+        "stats": _refund_stats(currency),
+        "transactions": transactions,
+        "filters": {"q": q, "period": period, "status": status},
+        "period_options": PERIOD_FILTER_OPTIONS,
+        "status_options": status_options,
+        "pagination": pagination,
+    }
+    return render(request, "sales/refunds.html", context)
+
+
+@cashier_required
+@require_POST
+def refund(request, pk):
+    """Record a refund with a required reason, then return to the refunds list."""
+    try:
+        sale = refund_transaction(
+            transaction_id=pk,
+            reason=request.POST.get("reason", ""),
+            user=request.user,
+        )
+    except RefundError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(
+            request,
+            f"Refund recorded for {sale.receipt_number}. "
+            f"Reason: {sale.refund_reason}",
+        )
+    return HttpResponseRedirect(reverse("sales:refunds"))
+
+
 @login_required
 def receipt(request, pk):
     settings_row = ShopSettings.load()
     transaction = get_object_or_404(
-        Transaction.objects.prefetch_related("items").select_related("cashier"), pk=pk
+        Transaction.objects.prefetch_related("items").select_related(
+            "cashier", "refunded_by"
+        ),
+        pk=pk,
     )
     context = {
         "page_title": f"Receipt {transaction.receipt_number}",
@@ -206,12 +328,29 @@ def export(request):
     )
     writer = csv.writer(response)
     writer.writerow(
-        ["Receipt", "Date & Time", "Customer", "Items", "Payment", "Amount", "Status"]
+        [
+            "Receipt",
+            "Date & Time",
+            "Customer",
+            "Items",
+            "Payment",
+            "Amount",
+            "Status",
+            "Refund Reason",
+            "Refunded At",
+            "Refunded By",
+        ]
     )
     for transaction in queryset:
         payment_label, _ = payment_display(transaction)
         status_label, _ = status_display(transaction)
         quantity = sum(item.quantity for item in transaction.items.all())
+        refunded_by = ""
+        if transaction.refunded_by:
+            refunded_by = (
+                transaction.refunded_by.get_full_name()
+                or transaction.refunded_by.get_username()
+            )
         writer.writerow(
             [
                 transaction.receipt_number,
@@ -221,6 +360,15 @@ def export(request):
                 payment_label,
                 format_money(transaction.total, currency),
                 status_label,
+                transaction.refund_reason,
+                (
+                    timezone.localtime(transaction.refunded_at).isoformat(
+                        timespec="seconds"
+                    )
+                    if transaction.refunded_at
+                    else ""
+                ),
+                refunded_by,
             ]
         )
     return response
@@ -267,6 +415,7 @@ def pdf_download(request):
                     "amount": format_money(tx.total, currency),
                     "status_label": tx_status_label,
                     "status_variant": tx_status_variant,
+                    "refund_reason": tx.refund_reason,
                 }
             )
 

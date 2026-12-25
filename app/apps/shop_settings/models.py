@@ -18,7 +18,6 @@ class ShopSettings(models.Model):
     receipt_footer = models.CharField(
         max_length=120, default="Thank you for your purchase. Ride safe!"
     )
-    low_stock_threshold = models.PositiveIntegerField(default=5)
     page_size = models.PositiveSmallIntegerField(default=10)
     tax_rate = models.DecimalField(
         max_digits=5, decimal_places=4, default=Decimal("0.0500")

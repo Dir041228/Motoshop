@@ -25,11 +25,6 @@
         <span>{% now "D, M j, Y" %}</span>
       </div>
 
-      <a href="{% url 'cashier:index' %}" class="btn btn-primary btn-md hidden sm:inline-flex">
-        {% icon "plus" "h-4 w-4" %}
-        <span>New Sale</span>
-      </a>
-
       <div class="ml-0.5 hidden h-8 w-px bg-slate-200 sm:block" aria-hidden="true"></div>
 
       <div class="flex items-center gap-2.5 rounded-xl p-1.5 md:pr-2.5" title="{{ request.user.username|capfirst }}">

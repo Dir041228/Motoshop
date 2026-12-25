@@ -4,12 +4,12 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.shortcuts import render
 from django.utils import timezone
 
 from apps.core.formatting import format_money, quantize_money
-from apps.inventory.models import Category, Product
+from apps.inventory.models import LOW_STOCK_THRESHOLD, Category, Product
 from apps.inventory.services import product_display_icon
 from apps.sales.models import Transaction
 from apps.sales.receipts import (
@@ -69,7 +69,7 @@ def _stats(currency, active_products):
     new_this_week = active_products.filter(
         created_at__gte=_day_start(week_start)
     ).count()
-    low_stock = active_products.filter(stock_quantity__lte=F("reorder_level")).count()
+    low_stock = active_products.filter(stock_quantity__lt=LOW_STOCK_THRESHOLD).count()
 
     return [
         {
@@ -97,7 +97,7 @@ def _stats(currency, active_products):
             "tone": "amber",
             "trend": "Attention" if low_stock else "",
             "trend_direction": "warning",
-            "hint": "At or below their reorder level",
+            "hint": "Fewer than 10 left in stock",
         },
         {
             "label": "Total Transactions",
@@ -248,9 +248,9 @@ def _recent_transactions(currency):
 
 def _low_stock_items():
     products = list(
-        Product.objects.filter(is_active=True, stock_quantity__lte=F("reorder_level"))
+        Product.objects.filter(is_active=True, stock_quantity__lt=LOW_STOCK_THRESHOLD)
         .select_related("category")
-        .order_by("stock_quantity", "reorder_level", "name")[:5]
+        .order_by("stock_quantity", "name")[:5]
     )
     items = []
     for product in products:
@@ -283,6 +283,6 @@ def index(request):
         "recent_transactions": _recent_transactions(currency),
         "low_stock_items": _low_stock_items(),
         "total_products": active_products.count(),
-        "low_stock_count": active_products.filter(stock_quantity__lte=F("reorder_level")).count(),
+        "low_stock_count": active_products.filter(stock_quantity__lt=LOW_STOCK_THRESHOLD).count(),
     }
     return render(request, "dashboard/index.html", context)

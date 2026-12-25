@@ -3,8 +3,9 @@
 from decimal import Decimal
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -15,7 +16,7 @@ from apps.core.roles import admin_required
 from apps.shop_settings.models import ShopSettings
 
 from .forms import ProductForm, StockAdjustmentForm
-from .models import Category, Product, StockMovement
+from .models import LOW_STOCK_THRESHOLD, Category, Product, StockMovement
 from .services import (
     StockAdjustmentError,
     adjust_stock,
@@ -54,11 +55,9 @@ def _product_rows(products, currency):
                 "raw_price": product.price,
                 "stock": product.stock_quantity,
                 "unit": product.unit,
-                "reorder_level": product.reorder_level,
                 "status_label": product.stock_status_label,
                 "status_variant": STATUS_VARIANTS[product.stock_status],
                 # Values for the shared edit dialog (filled by page JavaScript).
-                "cost_price": product.cost_price,
                 "description": product.description,
             }
         )
@@ -74,7 +73,7 @@ def _stats(products_qs, currency):
         ),
         Decimal("0.00"),
     )
-    low_stock_count = products_qs.filter(stock_quantity__lte=F("reorder_level")).count()
+    low_stock_count = products_qs.filter(stock_quantity__lt=LOW_STOCK_THRESHOLD).count()
     out_of_stock_count = products_qs.filter(stock_quantity=0).count()
     return [
         {
@@ -102,7 +101,7 @@ def _stats(products_qs, currency):
             "tone": "amber",
             "trend": "Reorder soon",
             "trend_direction": "warning",
-            "hint": "At or below their reorder level",
+            "hint": "Fewer than 10 left in stock",
         },
         {
             "label": "Out of Stock",
@@ -144,12 +143,10 @@ def _page_context(
     if category:
         filtered = filtered.filter(category__slug=category)
     if status == "in_stock":
-        filtered = filtered.filter(stock_quantity__gt=F("reorder_level")).filter(
-            stock_quantity__gt=0
-        )
+        filtered = filtered.filter(stock_quantity__gte=LOW_STOCK_THRESHOLD)
     elif status == "low_stock":
-        filtered = filtered.filter(stock_quantity__lte=F("reorder_level")).filter(
-            stock_quantity__gt=0
+        filtered = filtered.filter(
+            stock_quantity__gt=0, stock_quantity__lt=LOW_STOCK_THRESHOLD
         )
     elif status == "out_of_stock":
         filtered = filtered.filter(stock_quantity=0)
@@ -188,12 +185,12 @@ def _page_context(
     return context
 
 
-@admin_required
+@login_required
 def index(request):
     return render(request, "inventory/index.html", _page_context(request))
 
 
-@admin_required
+@login_required
 def product_create(request):
     product_form_action = reverse("inventory:product_create")
     if request.method != "POST":
@@ -225,7 +222,7 @@ def product_create(request):
     return redirect("inventory:index")
 
 
-@admin_required
+@login_required
 @require_POST
 def product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk, is_active=True)
@@ -260,7 +257,7 @@ def product_delete(request, pk):
     return redirect("inventory:index")
 
 
-@admin_required
+@login_required
 @require_POST
 def stock_adjust(request, pk):
     product = get_object_or_404(Product, pk=pk)

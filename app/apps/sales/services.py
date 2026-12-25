@@ -46,6 +46,10 @@ class InvalidPaymentError(CheckoutError):
     pass
 
 
+class RefundError(Exception):
+    """Raised when a transaction cannot be refunded."""
+
+
 def _to_decimal(value, field_name: str) -> Decimal:
     if isinstance(value, float):
         value = str(value)
@@ -236,4 +240,54 @@ def checkout(
             created_by=cashier,
         )
 
+    return sale
+
+
+@transaction.atomic
+def refund_transaction(*, transaction_id, reason: str, user=None) -> Transaction:
+    """Mark a paid sale as refunded, record the reason and return items to stock.
+
+    Raises ``RefundError`` when the sale cannot be refunded (missing reason,
+    already refunded, or not paid). Nothing is changed on failure.
+    """
+    reason = (reason or "").strip()
+    if not reason:
+        raise RefundError("Enter a reason for the refund.")
+    if len(reason) > 500:
+        raise RefundError("Refund reason must be 500 characters or fewer.")
+
+    try:
+        sale = (
+            Transaction.objects.select_for_update()
+            .prefetch_related("items")
+            .get(pk=transaction_id)
+        )
+    except Transaction.DoesNotExist:
+        raise RefundError("That transaction no longer exists.")
+
+    if sale.status == Transaction.Status.REFUNDED:
+        raise RefundError("This transaction has already been refunded.")
+    if sale.status != Transaction.Status.PAID:
+        raise RefundError("Only paid transactions can be refunded.")
+
+    for item in sale.items.all():
+        product = Product.objects.select_for_update().get(pk=item.product_id)
+        stock_before = product.stock_quantity
+        product.stock_quantity = stock_before + item.quantity
+        product.save(update_fields=["stock_quantity"])
+        StockMovement.objects.create(
+            product=product,
+            adjustment_type=StockMovement.AdjustmentType.IN,
+            quantity=item.quantity,
+            stock_before=stock_before,
+            stock_after=stock_before + item.quantity,
+            reason=f"Refund {sale.receipt_number}",
+            created_by=user,
+        )
+
+    sale.status = Transaction.Status.REFUNDED
+    sale.refund_reason = reason
+    sale.refunded_at = timezone.now()
+    sale.refunded_by = user if getattr(user, "is_authenticated", False) else None
+    sale.save(update_fields=["status", "refund_reason", "refunded_at", "refunded_by"])
     return sale

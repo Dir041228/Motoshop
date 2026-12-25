@@ -24,7 +24,6 @@ class ReportsTestCase(TestCase):
             category=self.parts,
             price=Decimal("24.50"),
             stock_quantity=20,
-            reorder_level=3,
         )
         self.oil = Product.objects.create(
             name="Engine Oil 10W-40 (1L)",
@@ -32,15 +31,13 @@ class ReportsTestCase(TestCase):
             category=self.oils,
             price=Decimal("12.75"),
             stock_quantity=20,
-            reorder_level=2,
         )
         self.low = Product.objects.create(
             name="Clutch Cable – Heavy Duty",
             sku="CLT-2310",
             category=self.parts,
             price=Decimal("55.00"),
-            stock_quantity=2,
-            reorder_level=2,  # boundary low stock
+            stock_quantity=2,  # below 10: low stock
         )
 
     def make_sale(self, items, tendered=Decimal("500.00")):
@@ -123,7 +120,7 @@ class ReportsPageTests(ReportsTestCase):
         response = self.client.get(reverse("reports:index"), {"period": "decade"})
         self.assertEqual(response.context["period"], "month")
 
-    def test_low_stock_report_uses_boundary_rule(self):
+    def test_low_stock_report_uses_fixed_below_ten_rule(self):
         response = self.client.get(reverse("reports:index"))
         names = [item["name"] for item in response.context["low_stock_items"]]
         self.assertIn("Clutch Cable – Heavy Duty", names)
@@ -134,7 +131,7 @@ class ReportsPageTests(ReportsTestCase):
             if item["sku"] == "CLT-2310"
         )
         self.assertEqual(item["status_label"], "Low Stock")
-        self.assertIn("reorder at 2", item["stock_text"])
+        self.assertEqual(item["stock_text"], "2 left")
 
     def test_chart_numbers_are_scaled_to_largest_bucket(self):
         self.make_sale([(self.brake.pk, 1)])

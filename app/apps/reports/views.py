@@ -6,7 +6,7 @@ import logging
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import F, Sum
+from django.db.models import Sum
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET
 from apps.core.formatting import format_money, quantize_money
 from apps.core.roles import admin_required
 from apps.core.version import APP_VERSION
-from apps.inventory.models import Category, Product
+from apps.inventory.models import LOW_STOCK_THRESHOLD, Category, Product
 from apps.sales.models import Transaction, TransactionItem
 from apps.shop_settings.models import ShopSettings
 
@@ -295,8 +295,8 @@ def _top_products(paid, currency):
 
 def _low_stock_items():
     products = (
-        Product.objects.filter(is_active=True, stock_quantity__lte=F("reorder_level"))
-        .order_by("stock_quantity", "reorder_level", "name")[:10]
+        Product.objects.filter(is_active=True, stock_quantity__lt=LOW_STOCK_THRESHOLD)
+        .order_by("stock_quantity", "name")[:10]
     )
     items = []
     for product in products:
@@ -309,7 +309,7 @@ def _low_stock_items():
             {
                 "name": product.name,
                 "sku": product.sku,
-                "stock_text": f"{product.stock_quantity} left · reorder at {product.reorder_level}",
+                "stock_text": f"{product.stock_quantity} left",
                 "status_label": label,
                 "status_variant": variant,
             }

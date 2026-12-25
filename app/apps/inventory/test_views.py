@@ -21,27 +21,22 @@ class InventoryViewTestCase(TestCase):
             sku="BRK-1001",
             brand="Keeway",
             category=self.parts,
-            cost_price=Decimal("15.00"),
             price=Decimal("24.50"),
             stock_quantity=10,
-            reorder_level=3,
         )
         self.oil = Product.objects.create(
             name="Engine Oil 10W-40 (1L)",
             sku="OIL-2004",
             category=self.oils,
-            cost_price=Decimal("8.00"),
             price=Decimal("12.75"),
-            stock_quantity=2,
-            reorder_level=2,  # boundary: low stock
+            stock_quantity=2,  # below 10: low stock
         )
         self.filtered = Product.objects.create(
             name="Oil Filter – Universal",
             sku="FLT-3002",
             category=self.parts,
             price=Decimal("8.50"),
-            stock_quantity=0,
-            reorder_level=2,  # out of stock
+            stock_quantity=0,  # out of stock
         )
 
     def product_payload(self, **overrides):
@@ -50,15 +45,52 @@ class InventoryViewTestCase(TestCase):
             "sku": "clt-2310",
             "brand": "Yamaha",
             "category": self.parts.pk,
-            "cost_price": "40.00",
             "price": "55.00",
-            "reorder_level": "5",
             "stock_quantity": "8",
             "unit": "pcs",
             "description": "Heavy duty cable",
         }
         data.update(overrides)
         return data
+
+
+class CashierInventoryAccessTests(InventoryViewTestCase):
+    def setUp(self):
+        super().setUp()
+        login_as(self.client, "cashier")
+
+    def test_cashier_can_open_inventory_and_add_product(self):
+        response = self.client.get(reverse("inventory:index"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Add Product")
+        self.assertNotContains(response, "Archive Product")
+
+        response = self.client.post(
+            reverse("inventory:product_create"), self.product_payload()
+        )
+        self.assertEqual(response.status_code, 302)
+        product = Product.objects.get(sku="CLT-2310")
+        self.assertEqual(product.stock_quantity, 8)
+        movement = StockMovement.objects.get(product=product)
+        self.assertEqual(movement.created_by.username, "cashier")
+
+    def test_cashier_can_adjust_stock(self):
+        response = self.client.post(
+            reverse("inventory:stock_adjust", args=[self.oil.pk]),
+            {"product": self.oil.pk, "adjustment_type": "in", "quantity": "5", "reason": "Delivery"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.oil.refresh_from_db()
+        self.assertEqual(self.oil.stock_quantity, 7)
+
+    def test_cashier_cannot_archive_products(self):
+        response = self.client.post(
+            reverse("inventory:product_delete", args=[self.brake.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("dashboard:index"))
+        self.brake.refresh_from_db()
+        self.assertTrue(self.brake.is_active)
 
 
 class ProductCrudTests(InventoryViewTestCase):
@@ -68,7 +100,7 @@ class ProductCrudTests(InventoryViewTestCase):
         product = Product.objects.get(sku="CLT-2310")
         self.assertEqual(product.name, "Clutch Cable – Heavy Duty")
         self.assertEqual(product.brand, "Yamaha")
-        self.assertEqual(product.cost_price, Decimal("40.00"))
+        self.assertEqual(product.price, Decimal("55.00"))
         self.assertEqual(product.stock_quantity, 8)
         movement = StockMovement.objects.get(product=product)
         self.assertEqual(movement.adjustment_type, "in")
@@ -256,17 +288,24 @@ class StockAdjustmentTests(InventoryViewTestCase):
         self.assertEqual(self.brake.stock_quantity, 10)
         self.assertFalse(StockMovement.objects.exists())
 
-    def test_stock_adjust_to_reorder_level_marks_low_stock_on_inventory_page(self):
+    def test_stock_below_ten_marks_low_stock_on_inventory_page(self):
         self.client.post(
             reverse("inventory:stock_adjust", args=[self.brake.pk]),
             {"adjustment_type": "out", "quantity": "7", "reason": "Stock count correction"},
         )
         self.brake.refresh_from_db()
         self.assertEqual(self.brake.stock_quantity, 3)
-        self.assertEqual(self.brake.reorder_level, 3)
         self.assertEqual(self.brake.stock_status, "low_stock")
         page = self.client.get(reverse("inventory:index"))
         self.assertContains(page, "Low Stock")
+
+    def test_product_modal_has_no_cost_or_minimum_stock_fields(self):
+        page = self.client.get(reverse("inventory:index"))
+        self.assertNotContains(page, "Cost price")
+        self.assertNotContains(page, "Minimum stock level")
+        self.assertNotContains(page, 'name="cost_price"')
+        self.assertNotContains(page, 'name="reorder_level"')
+        self.assertNotContains(page, "Reorder at")
 
     def test_stock_adjust_requires_post(self):
         response = self.client.get(reverse("inventory:stock_adjust", args=[self.brake.pk]))
@@ -307,7 +346,7 @@ class InventoryListingTests(InventoryViewTestCase):
         response = self.client.get(reverse("inventory:index"))
         stats = {stat["label"]: stat["value"] for stat in response.context["stats"]}
         self.assertEqual(stats["Total Products"], "3")
-        self.assertEqual(stats["Low Stock Items"], "2")  # boundary + out of stock
+        self.assertEqual(stats["Low Stock Items"], "2")  # below 10, including out of stock
         self.assertEqual(stats["Out of Stock"], "1")
         self.assertEqual(stats["Stock Value"], "₱270.50")
 
@@ -322,7 +361,6 @@ class InventoryListingTests(InventoryViewTestCase):
                 category=self.parts,
                 price=Decimal("10.00"),
                 stock_quantity=5,
-                reorder_level=1,
             )
         response = self.client.get(reverse("inventory:index"))
         self.assertEqual(len(response.context["products"]), 10)
@@ -343,7 +381,6 @@ class InventoryListingTests(InventoryViewTestCase):
                 category=self.parts,
                 price=Decimal("10.00"),
                 stock_quantity=5,
-                reorder_level=1,
             )
         response = self.client.get(reverse("inventory:index"), {"q": "Product", "page": 2})
         self.assertEqual(len(response.context["products"]), 1)

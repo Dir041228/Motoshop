@@ -18,7 +18,6 @@ class ProductAdmin(admin.ModelAdmin):
         "category",
         "price",
         "stock_quantity",
-        "reorder_level",
         "is_active",
     )
     list_filter = ("category", "is_active")

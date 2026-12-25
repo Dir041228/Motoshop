@@ -476,7 +476,7 @@
     <div class="section-heading">
       <p class="section-kicker">Inventory</p>
       <h2>Low Stock Report</h2>
-      <p class="subtitle">Items at or below their reorder level · {{ low_stock_items|length }} item{{ low_stock_items|length|pluralize }} shown</p>
+      <p class="subtitle">Items with fewer than 10 in stock · {{ low_stock_items|length }} item{{ low_stock_items|length|pluralize }} shown</p>
     </div>
     {% if low_stock_items %}
       <table class="data-table">
@@ -506,7 +506,7 @@
         </tbody>
       </table>
     {% else %}
-      <p class="empty-box">All active products are above their reorder level.</p>
+      <p class="empty-box">All active products have 10 or more in stock.</p>
     {% endif %}
   </section>
 

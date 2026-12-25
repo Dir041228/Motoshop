@@ -270,7 +270,6 @@ class ReportPDFTestCase(TestCase):
             category=self.oils,
             price=Decimal("12.75"),
             stock_quantity=20,
-            reorder_level=2,
         )
         self.brake = Product.objects.create(
             name="Brake Pad Set – Front",
@@ -278,7 +277,6 @@ class ReportPDFTestCase(TestCase):
             category=self.parts,
             price=Decimal("24.50"),
             stock_quantity=20,
-            reorder_level=3,
         )
         self.low = Product.objects.create(
             name="Clutch Cable – Heavy Duty",
@@ -286,7 +284,6 @@ class ReportPDFTestCase(TestCase):
             category=self.parts,
             price=Decimal("55.00"),
             stock_quantity=2,
-            reorder_level=2,
         )
         self.old_lever = Product.objects.create(
             name="Old Brake Lever",
@@ -294,7 +291,6 @@ class ReportPDFTestCase(TestCase):
             category=self.parts,
             price=Decimal("30.00"),
             stock_quantity=20,
-            reorder_level=0,
         )
 
     def make_sale(self, items, tendered=Decimal("500.00")):
@@ -431,7 +427,7 @@ class PDFDownloadTests(ReportPDFTestCase):
 
     def test_empty_report_generates_valid_pdf_with_empty_messages(self):
         Category.objects.update(is_active=False)
-        Product.objects.update(stock_quantity=50, reorder_level=0)
+        Product.objects.update(stock_quantity=50)
         response, body = self.download("year")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(body.startswith(b"%PDF-"))
@@ -439,7 +435,7 @@ class PDFDownloadTests(ReportPDFTestCase):
         self.assertGreaterEqual(len(pages), 1)
         self.assertIn("No category sales data for the selected period.", text)
         self.assertIn("No products sold in this period.", text)
-        self.assertIn("All active products are above their reorder level.", text)
+        self.assertIn("All active products have 10 or more in stock.", text)
         self.assertIn("Period: This year (no other filters)", text)
 
     def test_access_requires_admin_role_and_unsafe_methods_are_rejected(self):
@@ -476,7 +472,7 @@ class PDFDownloadTests(ReportPDFTestCase):
                 ),
                 "products": list(
                     Product.objects.order_by("pk").values_list(
-                        "pk", "stock_quantity", "reorder_level", "price", "name"
+                        "pk", "stock_quantity", "price", "name"
                     )
                 ),
                 "movements": list(

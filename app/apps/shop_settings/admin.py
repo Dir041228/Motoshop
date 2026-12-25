@@ -12,7 +12,7 @@ class ShopSettingsAdmin(admin.ModelAdmin):
         ),
         (
             "Preferences",
-            {"fields": ("low_stock_threshold", "page_size", "tax_rate", "last_backup_at")},
+            {"fields": ("page_size", "tax_rate", "last_backup_at")},
         ),
     )
 

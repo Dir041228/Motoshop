@@ -49,6 +49,15 @@ class Transaction(models.Model):
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
     change = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    refund_reason = models.TextField(blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    refunded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="refunded_transactions",
+    )
 
     class Meta:
         ordering = ["-created_at", "-id"]

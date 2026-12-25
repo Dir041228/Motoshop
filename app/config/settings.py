@@ -73,6 +73,9 @@ SECURE_HSTS_PRELOAD = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 SESSION_COOKIE_HTTPONLY = True
+# Log out when the browser closes; startup session clearing also logs out
+# after the computer or MotoShop is restarted.
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 X_FRAME_OPTIONS = "DENY"
 
 # ---------------------------------------------------------------------------

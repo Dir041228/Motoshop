@@ -26,7 +26,6 @@ class SalesHistoryTestCase(TestCase):
             category=parts,
             price=Decimal("24.50"),
             stock_quantity=20,
-            reorder_level=3,
         )
         self.oil = Product.objects.create(
             name="Engine Oil 10W-40 (1L)",
@@ -34,7 +33,6 @@ class SalesHistoryTestCase(TestCase):
             category=oils,
             price=Decimal("12.75"),
             stock_quantity=20,
-            reorder_level=2,
         )
 
     def make_sale(self, product, quantity=1, tendered=Decimal("100.00"), customer="Marco Reyes"):

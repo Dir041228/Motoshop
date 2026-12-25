@@ -32,18 +32,14 @@ class CheckoutTestCase(TestCase):
             sku="BRK-1001",
             category=parts,
             price=Decimal("24.50"),
-            cost_price=Decimal("15.00"),
             stock_quantity=10,
-            reorder_level=3,
         )
         self.oil = Product.objects.create(
             name="Engine Oil 10W-40 (1L)",
             sku="OIL-2004",
             category=oils,
             price=Decimal("12.75"),
-            cost_price=Decimal("8.00"),
             stock_quantity=5,
-            reorder_level=2,
         )
         self.out_of_stock = Product.objects.create(
             name="Oil Filter – Universal",
@@ -51,7 +47,6 @@ class CheckoutTestCase(TestCase):
             category=parts,
             price=Decimal("8.50"),
             stock_quantity=0,
-            reorder_level=2,
         )
         ensure_fixed_users()
         self.user = get_user_model().objects.get(username="cashier")

@@ -289,6 +289,15 @@
     @apply border-b-0;
   }
 
+  /* Tighter table for dense pages such as Sales History and Refunds */
+  .data-table-compact thead th {
+    @apply px-2.5 first:pl-4 last:pr-4;
+  }
+
+  .data-table-compact tbody td {
+    @apply px-2.5 py-3 first:pl-4 last:pr-4;
+  }
+
   /* ---------------------------------------------------------------------
      Sidebar navigation
      --------------------------------------------------------------------- */
